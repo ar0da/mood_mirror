@@ -38,9 +38,67 @@ function loadKey(): string {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const CACHEABLE = new Set([200, 400, 404, 422]);
 
+export interface CacheEntry {
+  status: number;
+  body: unknown;
+  fetchedAt: number; // ms
+}
+export interface CacheStore {
+  get(key: string): CacheEntry | null;
+  set(key: string, e: CacheEntry): void;
+}
+
+/** Disk önbelleği: istek etiketi → sha1.json. fetchedAt'i olmayan eski dosyalar fetchedAt: 0 sayılır. */
+export class FileCache implements CacheStore {
+  constructor(private dir: string) {
+    mkdirSync(dir, { recursive: true });
+  }
+  private file(key: string) {
+    return join(this.dir, createHash("sha1").update(key).digest("hex") + ".json");
+  }
+  get(key: string): CacheEntry | null {
+    const f = this.file(key);
+    if (!existsSync(f)) return null;
+    const c = JSON.parse(readFileSync(f, "utf8"));
+    return { status: c.status, body: c.body, fetchedAt: c.fetchedAt ?? 0 };
+  }
+  set(key: string, e: CacheEntry) {
+    writeFileSync(this.file(key), JSON.stringify({ status: e.status, label: key, body: e.body, fetchedAt: e.fetchedAt }));
+  }
+}
+
+const MIN = 60_000;
+const HOUR = 60 * MIN;
+const ERROR_TTL = HOUR;
+
+/** Önbellek ömrü (ms). Geçmişe ait, değişmeyecek veriler sonsuza kadar; "şimdi"ye dayanan veriler kısa süre. */
+export function ttlMs(label: string, category: Category, now: number): number {
+  const q = new URLSearchParams(label.split("?")[1] ?? "");
+  const before = Number(q.get("before_timestamp")) * 1000; // yoksa 0
+  switch (category) {
+    case "trades": {
+      const to = Date.parse((q.get("to") ?? "") + "Z");
+      return Number.isFinite(to) && to < now - HOUR ? Infinity : 10 * MIN;
+    }
+    case "ohlcv_hour":
+      return before > 0 && before < now - 2 * HOUR ? Infinity : 5 * MIN;
+    case "ohlcv":
+      return before > 0 && before < now - 48 * HOUR ? Infinity : 6 * HOUR;
+    case "pools":
+      return Infinity;
+    case "sentiment":
+      return 6 * HOUR;
+    case "pnl":
+    case "discovery":
+      return 24 * HOUR;
+  }
+}
+
 export class CgClient {
   private key = loadKey();
   private last = 0;
+  /** Her ağ çağrısında (önbellek isabeti değil) çağrılır — API'de günlük sayaç için. */
+  onNetworkCall: (() => void) | null = null;
   /** Ağa giden (önbellekten gelmeyen) istek sayısı — bütçe buna göre. */
   calls = 0;
   cacheHits = 0;
@@ -51,9 +109,7 @@ export class CgClient {
   scope = "shared";
   errors: { status: number; label: string; body: unknown }[] = [];
 
-  constructor(public budget = 600, private cacheDir = defaultCacheDir(), private minGapMs = 150) {
-    mkdirSync(cacheDir, { recursive: true });
-  }
+  constructor(public budget = 600, private cache: CacheStore = new FileCache(defaultCacheDir()), private minGapMs = 150) {}
 
   get remaining() {
     return this.budget - this.calls;
@@ -75,16 +131,20 @@ export class CgClient {
       .sort(([a], [b]) => a.localeCompare(b));
     const qs = new URLSearchParams(clean).toString();
     const label = qs ? `${path}?${qs}` : path;
-    const file = join(this.cacheDir, createHash("sha1").update(label).digest("hex") + ".json");
 
     // requests: önbellekten de gelse sayılır → "önbellek boşken" maliyetin tekrar çalıştırmada da ölçülebilmesi için
     const rq = (this.requests[this.scope] ??= {});
     rq[category] = (rq[category] ?? 0) + 1;
 
-    if (existsSync(file)) {
-      this.cacheHits++;
-      const c = JSON.parse(readFileSync(file, "utf8"));
-      return { ok: c.status >= 200 && c.status < 300, status: c.status, body: c.body, fromCache: true, label };
+    const c = this.cache.get(label);
+    if (c) {
+      const now = Date.now();
+      const ok = c.status >= 200 && c.status < 300;
+      const ttl = ok ? ttlMs(label, category, now) : Math.min(ERROR_TTL, ttlMs(label, category, now));
+      if (now - c.fetchedAt < ttl) {
+        this.cacheHits++;
+        return { ok, status: c.status, body: c.body as T, fromCache: true, label };
+      }
     }
 
     const max408 = opts.max408 ?? 4;
@@ -95,6 +155,7 @@ export class CgClient {
       if (wait > 0) await sleep(wait);
       this.last = Date.now();
       this.calls++;
+      this.onNetworkCall?.();
       const u = (this.usage[this.scope] ??= {});
       u[category] = (u[category] ?? 0) + 1;
 
@@ -134,7 +195,7 @@ export class CgClient {
         continue;
       }
 
-      if (CACHEABLE.has(res.status)) writeFileSync(file, JSON.stringify({ status: res.status, label, body }));
+      if (CACHEABLE.has(res.status)) this.cache.set(label, { status: res.status, body, fetchedAt: Date.now() });
       if (!res.ok) {
         this.errors.push({ status: res.status, label, body });
         console.warn(`  ! HTTP ${res.status} ${label}: ${JSON.stringify(body).slice(0, 200)}`);

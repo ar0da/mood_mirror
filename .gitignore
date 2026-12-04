@@ -15,6 +15,10 @@ dist/
 *.data.md
 !docs/research/*.data.md
 
+# Local API data (SQLite) and plan-execution scratch
+.data/
+.superpowers/
+
 # OS / editor
 .DS_Store
 *.log

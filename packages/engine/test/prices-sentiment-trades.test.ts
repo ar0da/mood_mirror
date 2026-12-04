@@ -50,6 +50,13 @@ describe("trades", () => {
     ]);
   });
 
+  it("the default newest window ends on a 10-minute boundary at least 1 minute ago (stable cache key)", () => {
+    const [[, end]] = windows();
+    assert.equal(end % (10 * 60_000), 0);
+    assert.ok(end <= Date.now() - 60_000);
+    assert.ok(end > Date.now() - 11 * 60_000);
+  });
+
   it("botSignal flags wallets whose transactions are mostly under a minute apart", () => {
     const mk = (i: number, ms: number) => ({ tx_hash: `tx${i}`, block_timestamp: new Date(ms).toISOString() }) as Trade;
     const t0 = Date.UTC(2025, 0, 1);

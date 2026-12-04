@@ -59,8 +59,9 @@ export function simulateEarlyStop(top: TradesResult["topWindows"], k: number) {
 const fmt = (ms: number) => new Date(ms).toISOString().slice(0, 16); // YYYY-MM-DDTHH:MM
 
 /** 14.08.2024'e sabitlenmiş 30 günlük pencereler (tekrar çalıştırmada önbellek anahtarları sabit kalsın), en yeniden eskiye. */
-// Son pencere "şimdi"de biter (bir dakika geriden; API gelecekteki to/from'u 400 ile reddediyor).
-export function windows(stepDays = 30, startMs = FG_START_MS, endMs = Math.floor((Date.now() - 60_000) / 60_000) * 60_000) {
+// Son pencere "şimdi"de biter (bir dakika geriden; API gelecekteki to/from'u 400 ile reddediyor). 10 dakikaya yuvarlanır:
+// böylece en yeni pencerenin önbellek anahtarı 10 dk boyunca aynı kalır (trades TTL'i de 10 dk).
+export function windows(stepDays = 30, startMs = FG_START_MS, endMs = Math.floor((Date.now() - 60_000) / 600_000) * 600_000) {
   const out: [number, number][] = [];
   for (let s = startMs; s < endMs; s += stepDays * DAY) out.push([s, Math.min(s + stepDays * DAY, endMs)]);
   return out.reverse();
