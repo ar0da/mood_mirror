@@ -1,0 +1,19 @@
+{
+  "name": "@mood-mirror/engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Mood Mirror profile engine: trade classification, behavior signals and per-user statistics.",
+  "license": "MIT",
+  "exports": {
+    "./*": "./src/*.ts",
+    "./bases.json": "./src/bases.json"
+  },
+  "scripts": {
+    "test": "tsx --test test/*.test.ts",
+    "typecheck": "tsc -p .",
+    "build-bases": "tsx scripts/build-bases.ts",
+    "motor-test": "tsx scripts/motor-test.ts",
+    "sinyal-test": "tsx scripts/sinyal-test.ts"
+  }
+}

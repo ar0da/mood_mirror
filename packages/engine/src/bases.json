@@ -1,0 +1,240 @@
+{
+  "generatedAt": "2026-12-04T22:04:55.551Z",
+  "rule": "önbellekte hedef sembolle görülen VE tokens/multi'de coingecko_coin_id dolu",
+  "accepted": {
+    "BonK1YhkXEGLZzwtcvRTip3gAL9nCeQD7ppZBLXhtTs": {
+      "symbol": "bonkSOL",
+      "name": "bonkSOL",
+      "kind": "lst",
+      "coingecko_coin_id": "bonk-staked-sol",
+      "seenInCache": 1,
+      "sources": "pnl"
+    },
+    "bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1": {
+      "symbol": "bSOL",
+      "name": "BlazeStake Staked SOL (bSOL)",
+      "kind": "lst",
+      "coingecko_coin_id": "blazestake-staked-sol",
+      "seenInCache": 11,
+      "sources": "pnl+ohlcv"
+    },
+    "Dso1bDeDjCQxTrWHqUUi63oBvV7Mdm6WaobLbQ7gnPQ": {
+      "symbol": "dSOL",
+      "name": "Drift Staked Sol",
+      "kind": "lst",
+      "coingecko_coin_id": "drift-staked-sol",
+      "seenInCache": 1,
+      "sources": "pnl"
+    },
+    "he1iusmfkpAdwvxLNGV8Y1iSbj4rUy6yMhEA3fotn9A": {
+      "symbol": "hSOL",
+      "name": "Helius Staked SOL",
+      "kind": "lst",
+      "coingecko_coin_id": "helius-staked-sol",
+      "seenInCache": 2,
+      "sources": "pnl"
+    },
+    "5oVNBeEEQvYi1cX3ir8Dx5n1P7pdxydbGF2X4TxVusJm": {
+      "symbol": "INF",
+      "name": "Infinity",
+      "kind": "lst",
+      "coingecko_coin_id": "socean-staked-sol",
+      "seenInCache": 1,
+      "sources": "pnl"
+    },
+    "J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn": {
+      "symbol": "JitoSOL",
+      "name": "Jito Staked SOL",
+      "kind": "lst",
+      "coingecko_coin_id": "jito-staked-sol",
+      "seenInCache": 11,
+      "sources": "pnl+ohlcv"
+    },
+    "jupSoLaHXQiZZTSfEWMTRRgpnyFm8f6sZdosWBjx93v": {
+      "symbol": "JupSOL",
+      "name": "Jupiter Staked SOL",
+      "kind": "lst",
+      "coingecko_coin_id": "jupiter-staked-sol",
+      "seenInCache": 2,
+      "sources": "pnl"
+    },
+    "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD": {
+      "symbol": "JupUSD",
+      "name": "Jupiter USD",
+      "kind": "stable",
+      "coingecko_coin_id": "jupusd",
+      "seenInCache": 1,
+      "sources": "pnl"
+    },
+    "LSTxxxnJzKDFSLr4dUkPcmCf5VyryEqzPLz5j4bpxFp": {
+      "symbol": "LST",
+      "name": "Liquid Staking Token",
+      "kind": "lst",
+      "coingecko_coin_id": "liquid-staking-token",
+      "seenInCache": 1,
+      "sources": "pnl"
+    },
+    "mSoLzYCxHdYgdzU16g5QSh3i5K3z3KZK7ytfqcJm7So": {
+      "symbol": "mSOL",
+      "name": "Marinade staked SOL (mSOL)",
+      "kind": "lst",
+      "coingecko_coin_id": "msol",
+      "seenInCache": 10,
+      "sources": "pnl+ohlcv"
+    },
+    "So11111111111111111111111111111111111111112": {
+      "symbol": "SOL",
+      "name": "Wrapped SOL",
+      "kind": "native",
+      "coingecko_coin_id": "wrapped-solana",
+      "seenInCache": 130,
+      "sources": "ohlcv+pnl"
+    },
+    "strng7mqqc1MBJJV6vMzYbEqnwVGvKKGKedeCvtktWA": {
+      "symbol": "strongSOL",
+      "name": "Stronghold LST",
+      "kind": "lst",
+      "coingecko_coin_id": "stronghold-staked-sol",
+      "seenInCache": 1,
+      "sources": "pnl"
+    },
+    "7dHbWXmci3dT8UFYWYZweBLXgycu7Y3iL6trKn1Y7ARj": {
+      "symbol": "stSOL",
+      "name": "Lido Staked SOL",
+      "kind": "lst",
+      "coingecko_coin_id": "lido-staked-sol",
+      "seenInCache": 4,
+      "sources": "pnl"
+    },
+    "USD1ttGY1N17NEEHLmELoaybftRBUSErhqYiQzvEmuB": {
+      "symbol": "USD1",
+      "name": "World Liberty Financial USD",
+      "kind": "stable",
+      "coingecko_coin_id": "usd1-wlfi",
+      "seenInCache": 12,
+      "sources": "pnl+ohlcv"
+    },
+    "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v": {
+      "symbol": "USDC",
+      "name": "USD Coin",
+      "kind": "stable",
+      "coingecko_coin_id": "usd-coin",
+      "seenInCache": 41,
+      "sources": "pnl+ohlcv"
+    },
+    "2u1tszSeqZ3qBWF3uNGPFc8TzMk2tdiwknnRMWGWjGWH": {
+      "symbol": "USDG",
+      "name": "Global Dollar",
+      "kind": "stable",
+      "coingecko_coin_id": "global-dollar",
+      "seenInCache": 2,
+      "sources": "pnl"
+    },
+    "USDSwr9ApdHk5bvJKMjzff41FfuX8bSxdKcR81vTwcA": {
+      "symbol": "USDS",
+      "name": "USDS",
+      "kind": "stable",
+      "coingecko_coin_id": "usds",
+      "seenInCache": 2,
+      "sources": "ohlcv+pnl"
+    },
+    "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB": {
+      "symbol": "USDT",
+      "name": "USDT",
+      "kind": "stable",
+      "coingecko_coin_id": "tether",
+      "seenInCache": 19,
+      "sources": "pnl"
+    },
+    "vSoLxydx6akxyMD9XEcPvGYNGq6Nn66oqVb3UkGkei7": {
+      "symbol": "vSOL",
+      "name": "The Vault",
+      "kind": "lst",
+      "coingecko_coin_id": "the-vault-staked-sol",
+      "seenInCache": 1,
+      "sources": "pnl"
+    }
+  },
+  "rejected": [
+    {
+      "mint": "Comp4ssDzXcLeu2MnLuGNNFC4cmLPMng8qWHPvzAMU1h",
+      "symbol": "compassSOL",
+      "name": "Compass SOL",
+      "kind": "lst",
+      "coingecko_coin_id": null,
+      "seenInCache": 1,
+      "sources": "pnl",
+      "reason": "coingecko_coin_id yok (listelenmemiş / taklit olabilir)"
+    },
+    {
+      "mint": "9PFMuqNSLFmwAhgJdSLCvgkNAoAsfWaAzyFHtJQwpump",
+      "symbol": "SOL",
+      "name": "Sweet Onchain Lady",
+      "kind": "native",
+      "coingecko_coin_id": null,
+      "seenInCache": 1,
+      "sources": "pnl",
+      "reason": "coingecko_coin_id yok (listelenmemiş / taklit olabilir)"
+    },
+    {
+      "mint": "EtSVEVHfw75944qMeJs8JZKy3TpgU69pTXY78JvduBY1",
+      "symbol": "USDC",
+      "name": "Unconditional Support Dog Coin",
+      "kind": "stable",
+      "coingecko_coin_id": null,
+      "seenInCache": 1,
+      "sources": "pnl",
+      "reason": "coingecko_coin_id yok (listelenmemiş / taklit olabilir)"
+    },
+    {
+      "mint": "Acgs6mb4PC7tQbDm9T4EeTfNx3ZDh5fNSjHcHZQLpump",
+      "symbol": "USDC",
+      "name": "UpSideDownCat",
+      "kind": "stable",
+      "coingecko_coin_id": null,
+      "seenInCache": 1,
+      "sources": "pnl",
+      "reason": "coingecko_coin_id yok (listelenmemiş / taklit olabilir)"
+    },
+    {
+      "mint": "69orUaxuoK3NYPz5L8E5RTfxewuK8eitTajyaRVrqhpj",
+      "symbol": "USDC",
+      "name": "United States Digital Currency",
+      "kind": "stable",
+      "coingecko_coin_id": null,
+      "seenInCache": 1,
+      "sources": "pnl",
+      "reason": "coingecko_coin_id yok (listelenmemiş / taklit olabilir)"
+    },
+    {
+      "mint": "C5NdsnJ3Xosd76XKRFKpeaEkBfqmdjPCMX94EWvdvY7g",
+      "symbol": "USDC",
+      "name": "USDC",
+      "kind": "stable",
+      "coingecko_coin_id": null,
+      "seenInCache": 1,
+      "sources": "pnl",
+      "reason": "coingecko_coin_id yok (listelenmemiş / taklit olabilir)"
+    },
+    {
+      "mint": "4V9y1sAhJcm7C2Z4Rcg3wyBi9acjxSbcWPaBPcZEi4Xt",
+      "symbol": "USDT",
+      "name": "upsidedownturtle",
+      "kind": "stable",
+      "coingecko_coin_id": null,
+      "seenInCache": 1,
+      "sources": "pnl",
+      "reason": "coingecko_coin_id yok (listelenmemiş / taklit olabilir)"
+    },
+    {
+      "mint": "7dpaUoCbMQ2dVXT2W8nEPYEYXyLKErmMzgqcGHq4pump",
+      "symbol": "USDT",
+      "name": "United States Dominant Trump",
+      "kind": "stable",
+      "coingecko_coin_id": null,
+      "seenInCache": 1,
+      "sources": "pnl",
+      "reason": "coingecko_coin_id yok (listelenmemiş / taklit olabilir)"
+    }
+  ]
+}
