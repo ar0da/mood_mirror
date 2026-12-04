@@ -20,7 +20,7 @@ A read-only Chrome extension that shows a Solana trader **their own history** ri
 6. **Personalization is the feature:** if the user's post-pump buys historically did fine, the panel does **not** warn (or says "this style has worked for you").
 7. **Statistics rules:** one buy per token per day (de-duplicated), compare to the user's own median, always show n, hide stats with n<5, Benjamini-Hochberg across tests.
 8. **Cold start:** if the user has n<5, show an aggregate stat clearly labeled "general Mood Mirror data".
-9. **Never blocks, never signs, never touches the transaction.** Read-only, open source, minimum permissions (`https://jup.ag/*` only).
+9. **Never blocks, never signs, never touches the transaction.** Read-only, open source, minimum permissions — host permissions: only `https://jup.ag/*` (the `storage` API permission for local skip history does not widen this).
 10. **CoinGecko API key lives only on the backend.** Never in the extension or frontend (leaked key = disqualification).
 
 ## Product parts
@@ -58,7 +58,7 @@ Rate: 500 RPM, 500k credits/month. Free Analyst access ends 2026-12-31.
 - All behavioral data is Solana onchain DEX activity (via CoinGecko onchain).
 - Extension lives in the Solana DEX swap flow (Jupiter).
 - Wallet detection via Wallet Standard.
-- Stretch: signed skip records (batch-signed on the website, optional periodic hash onchain); "Skip → place limit order lower" via Jupiter Trigger API (verify docs first); SAS attestation of behavior profile.
+- Stretch: signed skip records (batch-signed on the website, optional periodic hash onchain); "Skip → place limit order lower" by opening jup.ag's own limit-order page prefilled with the token and a lower price (no signing or transaction flow in the extension; verify the URL format first, fall back to opening the page with the right token); SAS attestation of behavior profile.
 
 ## Submission requirements
 - Public GitHub repo, no secrets, `.env.example`.
@@ -86,8 +86,10 @@ Two wallets, same pumped token, two different panels (one warns, one says "this 
 | Dec 8 | Deploy API with persistent cache; end-to-end on real jup.ag |
 | Dec 9 | Swap-button interstitial (funded test wallet) |
 | Dec 10 | Skip tracking + "saved you $X" |
-| Dec 11 | Stretch: Jupiter limit-order action or signed skip records |
-| Dec 12 | Stretch: profile website + share card |
-| Dec 13 | E2E testing, demo wallets, aggregate "Mood Mirror report" |
-| Dec 14 | README, screenshots, demo video |
+| Dec 11 | E2E testing, demo wallets, aggregate "Mood Mirror report" |
+| Dec 12 | README, screenshots, demo video (submission-ready) |
+| Dec 13 | Stretch A: "place a limit order lower" — opens jup.ag's own limit-order UI prefilled; the user signs on jup.ag |
+| Dec 14 | Stretch B: signed skip records (on the profile website, with the share card); re-record video if a stretch landed |
 | Dec 15 | Final checks, submit |
+
+Stretch work starts only when everything through Dec 12 is done (order changed 2026-12-05: E2E, README and video before the stretch goals).
