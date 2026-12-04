@@ -5,7 +5,15 @@
   "type": "module",
   "description": "Mood Mirror backend: GET /profile/:wallet, GET /context/:mint, GET /panel. Holds the CoinGecko key; see docs/plans/.",
   "license": "MIT",
+  "scripts": {
+    "dev": "node --disable-warning=ExperimentalWarning --import tsx src/server.ts",
+    "start": "node --max-old-space-size=320 --disable-warning=ExperimentalWarning --import tsx src/server.ts",
+    "test": "node --disable-warning=ExperimentalWarning --import tsx --test test/*.test.ts",
+    "typecheck": "tsc -p ."
+  },
   "dependencies": {
-    "@mood-mirror/engine": "*"
+    "@hono/node-server": "^2.1.11",
+    "@mood-mirror/engine": "*",
+    "hono": "^4.13.23"
   }
 }
