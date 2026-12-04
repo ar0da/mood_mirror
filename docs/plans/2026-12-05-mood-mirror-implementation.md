@@ -210,6 +210,12 @@ The order follows the SPEC timeline. The stretch days come **after** E2E, README
 **Risks:** jup.ag DOM changes; the Wallet Standard event may fire before the MAIN script loads (mitigation: `document_start`, plus re-dispatching `wallet-standard:app-ready`); the isolated world may not see the Navigation API (mitigation: 500 ms `location.href` polling).
 **Cut if late:** the DOM-selector fallback for the token (URL only); paste-only wallet input.
 
+**Owner notes added after M1 (2026-12-05):**
+- **Warm the profile early.** As soon as a wallet is detected and confirmed (or pasted), the background calls `GET /profile/:wallet` once to start the build, before any token is selected. By the time the user picks a token, the profile should be ready.
+- **Status copy while building:** "Building your profile (~30s)". The token line (24h change) is still shown above it. This replaces the M1 copy "Analyzing your history… (first time takes up to a minute)" in `decidePanel`; change it at the start of M2, test-first.
+- **Panel copy (changed after M1):** findings show both groups' medians, e.g. "After a >20% pump, your buys returned −78% (median 30d, n=14). Your other buys: +23% (n=19)." The plan's T1.5 wording above is historical.
+- **The main panel signal may change after `docs/research/SINYAL-TESTI-2.md`.** Start M2 only after the owner has reviewed it.
+
 ### Task 2.1: Scaffold and build
 **Files:** `apps/extension/{manifest.json,build.mjs,tsconfig.json,package.json}`, `src/{background.ts,content.ts,wallet-main.ts,popup.ts,popup.html}`.
 - Manifest: MV3; `host_permissions: ["https://jup.ag/*"]`; `background.service_worker: "background.js"` (type module); content scripts on `https://jup.ag/*`: `content.js` (isolated, `document_idle`) and `wallet-main.js` (`"world": "MAIN"`, `document_start`); `action.default_popup`; `permissions: ["storage"]` (D4).
