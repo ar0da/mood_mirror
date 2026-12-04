@@ -1,0 +1,11 @@
+{
+  "name": "@mood-mirror/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Mood Mirror backend: GET /profile/:wallet, GET /context/:mint, GET /panel. Holds the CoinGecko key; see docs/plans/.",
+  "license": "MIT",
+  "dependencies": {
+    "@mood-mirror/engine": "*"
+  }
+}

@@ -1,0 +1,20 @@
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+
+# Dependencies and build output
+node_modules/
+dist/
+
+# CoinGecko response cache (local only)
+.cache/
+
+# Generated engine test outputs
+*-result.json
+*.data.md
+!docs/research/*.data.md
+
+# OS / editor
+.DS_Store
+*.log

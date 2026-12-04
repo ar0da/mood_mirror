@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Blocks commits that contain the CoinGecko API key or an env file. Installed by `npm install` (prepare script).
+exec bash "$(git rev-parse --show-toplevel)/scripts/check-secrets.sh" --staged

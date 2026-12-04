@@ -1,0 +1,8 @@
+{
+  "name": "@mood-mirror/extension",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Mood Mirror Chrome extension (Manifest V3). Read-only; never holds the CoinGecko key; see docs/plans/.",
+  "license": "MIT"
+}

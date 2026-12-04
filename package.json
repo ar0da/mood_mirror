@@ -1,0 +1,25 @@
+{
+  "name": "mood-mirror",
+  "private": true,
+  "type": "module",
+  "description": "Read-only Chrome extension that shows Solana traders their own history before they swap on jup.ag.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "prepare": "git config core.hooksPath .githooks",
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "check-secrets": "bash scripts/check-secrets.sh --all"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}
