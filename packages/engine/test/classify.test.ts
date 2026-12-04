@@ -4,6 +4,8 @@ import { BASES, classify, SOL, USDC } from "../src/classify.ts";
 import type { Trade } from "../src/trades.ts";
 
 const X = "XtokenMint1111111111111111111111111111111pump";
+const WBTC = "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh";
+const CBBTC = "cbbtcf3aa214zXHbiAZQwf4122FBYbraNdFqgw4iMij";
 
 let n = 0;
 function trade(from: string, to: string, over: Partial<Trade> = {}): Trade {
@@ -52,5 +54,13 @@ describe("classify", () => {
     assert.equal(legs[0].side, "buy");
     assert.equal(legs[0].token, X);
     assert.equal(legs[0].source, "multihop");
+  });
+
+  it("treats WBTC and cbBTC as base tokens (verified mints, see src/bases.json)", () => {
+    for (const btc of [WBTC, CBBTC]) {
+      assert.ok(BASES.has(btc), `${btc} missing from BASES`);
+      const { legs } = classify([trade(SOL, btc), trade(btc, SOL)]);
+      assert.equal(legs.length, 0);
+    }
   });
 });

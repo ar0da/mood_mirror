@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T22:04:55.551Z",
+  "generatedAt": "2026-12-04T22:47:38.785Z",
   "rule": "önbellekte hedef sembolle görülen VE tokens/multi'de coingecko_coin_id dolu",
   "accepted": {
     "BonK1YhkXEGLZzwtcvRTip3gAL9nCeQD7ppZBLXhtTs": {
@@ -15,8 +15,16 @@
       "name": "BlazeStake Staked SOL (bSOL)",
       "kind": "lst",
       "coingecko_coin_id": "blazestake-staked-sol",
-      "seenInCache": 11,
+      "seenInCache": 15,
       "sources": "pnl+ohlcv"
+    },
+    "cbbtcf3aa214zXHbiAZQwf4122FBYbraNdFqgw4iMij": {
+      "symbol": "cbBTC",
+      "name": "Coinbase Wrapped BTC",
+      "kind": "wrapped_btc",
+      "coingecko_coin_id": "coinbase-wrapped-btc",
+      "seenInCache": 14,
+      "sources": "ohlcv+pnl"
     },
     "Dso1bDeDjCQxTrWHqUUi63oBvV7Mdm6WaobLbQ7gnPQ": {
       "symbol": "dSOL",
@@ -47,7 +55,7 @@
       "name": "Jito Staked SOL",
       "kind": "lst",
       "coingecko_coin_id": "jito-staked-sol",
-      "seenInCache": 11,
+      "seenInCache": 17,
       "sources": "pnl+ohlcv"
     },
     "jupSoLaHXQiZZTSfEWMTRRgpnyFm8f6sZdosWBjx93v": {
@@ -55,7 +63,7 @@
       "name": "Jupiter Staked SOL",
       "kind": "lst",
       "coingecko_coin_id": "jupiter-staked-sol",
-      "seenInCache": 2,
+      "seenInCache": 3,
       "sources": "pnl"
     },
     "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD": {
@@ -79,15 +87,23 @@
       "name": "Marinade staked SOL (mSOL)",
       "kind": "lst",
       "coingecko_coin_id": "msol",
-      "seenInCache": 10,
+      "seenInCache": 13,
       "sources": "pnl+ohlcv"
+    },
+    "2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo": {
+      "symbol": "PYUSD",
+      "name": "PayPal USD",
+      "kind": "stable",
+      "coingecko_coin_id": "paypal-usd",
+      "seenInCache": 1,
+      "sources": "pnl"
     },
     "So11111111111111111111111111111111111111112": {
       "symbol": "SOL",
       "name": "Wrapped SOL",
       "kind": "native",
       "coingecko_coin_id": "wrapped-solana",
-      "seenInCache": 130,
+      "seenInCache": 359,
       "sources": "ohlcv+pnl"
     },
     "strng7mqqc1MBJJV6vMzYbEqnwVGvKKGKedeCvtktWA": {
@@ -111,7 +127,7 @@
       "name": "World Liberty Financial USD",
       "kind": "stable",
       "coingecko_coin_id": "usd1-wlfi",
-      "seenInCache": 12,
+      "seenInCache": 19,
       "sources": "pnl+ohlcv"
     },
     "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v": {
@@ -119,7 +135,7 @@
       "name": "USD Coin",
       "kind": "stable",
       "coingecko_coin_id": "usd-coin",
-      "seenInCache": 41,
+      "seenInCache": 84,
       "sources": "pnl+ohlcv"
     },
     "2u1tszSeqZ3qBWF3uNGPFc8TzMk2tdiwknnRMWGWjGWH": {
@@ -127,7 +143,7 @@
       "name": "Global Dollar",
       "kind": "stable",
       "coingecko_coin_id": "global-dollar",
-      "seenInCache": 2,
+      "seenInCache": 4,
       "sources": "pnl"
     },
     "USDSwr9ApdHk5bvJKMjzff41FfuX8bSxdKcR81vTwcA": {
@@ -135,15 +151,15 @@
       "name": "USDS",
       "kind": "stable",
       "coingecko_coin_id": "usds",
-      "seenInCache": 2,
-      "sources": "ohlcv+pnl"
+      "seenInCache": 3,
+      "sources": "pnl+ohlcv"
     },
     "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB": {
       "symbol": "USDT",
       "name": "USDT",
       "kind": "stable",
       "coingecko_coin_id": "tether",
-      "seenInCache": 19,
+      "seenInCache": 26,
       "sources": "pnl"
     },
     "vSoLxydx6akxyMD9XEcPvGYNGq6Nn66oqVb3UkGkei7": {
@@ -153,6 +169,14 @@
       "coingecko_coin_id": "the-vault-staked-sol",
       "seenInCache": 1,
       "sources": "pnl"
+    },
+    "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh": {
+      "symbol": "WBTC",
+      "name": "Wrapped BTC (Wormhole)",
+      "kind": "wrapped_btc",
+      "coingecko_coin_id": "wrapped-btc-wormhole",
+      "seenInCache": 17,
+      "sources": "pnl+ohlcv"
     }
   },
   "rejected": [
@@ -161,6 +185,16 @@
       "symbol": "compassSOL",
       "name": "Compass SOL",
       "kind": "lst",
+      "coingecko_coin_id": null,
+      "seenInCache": 1,
+      "sources": "pnl",
+      "reason": "coingecko_coin_id yok (listelenmemiş / taklit olabilir)"
+    },
+    {
+      "mint": "EpErAqNR52b5a9YHxYnVhDHQT9gUoDRgzu1xUcVFpump",
+      "symbol": "SOL",
+      "name": "Speed Of Light",
+      "kind": "native",
       "coingecko_coin_id": null,
       "seenInCache": 1,
       "sources": "pnl",
@@ -220,6 +254,16 @@
       "mint": "4V9y1sAhJcm7C2Z4Rcg3wyBi9acjxSbcWPaBPcZEi4Xt",
       "symbol": "USDT",
       "name": "upsidedownturtle",
+      "kind": "stable",
+      "coingecko_coin_id": null,
+      "seenInCache": 1,
+      "sources": "pnl",
+      "reason": "coingecko_coin_id yok (listelenmemiş / taklit olabilir)"
+    },
+    {
+      "mint": "8JnzWmwYJ8veP2RcnwvZdNjdncFiGhGV5yysH1JT5Fgj",
+      "symbol": "USDT",
+      "name": "USDT to $5",
       "kind": "stable",
       "coingecko_coin_id": null,
       "seenInCache": 1,
