@@ -7,6 +7,7 @@ const H = 3600;
 
 interface HourSeries {
   closes: Map<number, number>; // mum başlangıcı (sn) → kapanış
+  vols: Map<number, number>; // mum başlangıcı (sn) → hacim (USD)
   starts: number[]; // sıralı
   spans: [number, number][]; // kapsanan [en eski mum, before_timestamp]
   requests: number;
@@ -28,6 +29,25 @@ function lookup(s: HourSeries, target: number): { price: number; staleHours: num
   return { price: s.closes.get(st)!, staleHours: (target - (st + H)) / H };
 }
 
+/**
+ * 24h volume before tSec divided by the 7-day daily average volume before tSec (closed candles only: start + 1h ≤ tSec).
+ * Hours without a candle count as zero volume (CoinGecko skips empty hours). Uses only already-fetched candles; null when
+ * they do not cover the 7 days before tSec, or when there was no volume. Research signal token_greed (SINYAL-TESTI-2).
+ */
+export function volumeRatioBefore(mint: string, tSec: number): number | null {
+  const s = hourStore.get(mint);
+  if (!s || s.noData) return null;
+  const from7 = tSec - 7 * 24 * H;
+  if (!s.spans.some(([a, b]) => from7 >= a && tSec <= b + H)) return null;
+  let v24 = 0, v7 = 0;
+  for (const [start, v] of s.vols) {
+    if (start < from7 || start + H > tSec) continue;
+    v7 += v;
+    if (start >= tSec - 24 * H) v24 += v;
+  }
+  return v7 > 0 ? v24 / (v7 / 7) : null;
+}
+
 export type HourlyResult =
   | { status: "ok"; price: number; staleHours: number }
   | { status: "too_young" | "no_data" | "stale" | "skipped_budget" };
@@ -38,7 +58,7 @@ export async function priceHoursBefore(
 ): Promise<HourlyResult> {
   let s = hourStore.get(mint);
   if (!s) {
-    s = { closes: new Map(), starts: [], spans: [], requests: 0, calls: 0, noData: false };
+    s = { closes: new Map(), vols: new Map(), starts: [], spans: [], requests: 0, calls: 0, noData: false };
     hourStore.set(mint, s);
   }
   if (s.noData) return { status: "no_data" };
@@ -61,8 +81,9 @@ export async function priceHoursBefore(
       return { status: "no_data" };
     }
     let oldest = Infinity;
-    for (const [ts, , , , close] of list as number[][]) {
+    for (const [ts, , , , close, vol] of list as number[][]) {
       if (Number.isFinite(close) && close > 0) s.closes.set(ts, close);
+      if (Number.isFinite(vol) && vol >= 0) s.vols.set(ts, vol);
       oldest = Math.min(oldest, ts);
     }
     s.starts = [...s.closes.keys()].sort((a, b) => a - b);
