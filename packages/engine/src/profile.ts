@@ -1,3 +1,8 @@
+// LEGACY — do not use in apps/api or apps/extension.
+// Kept only so scripts/motor-test.ts can reproduce docs/research/MOTOR-TESTI.md. Its rules rely on signals
+// that the signal test dropped (Fear & Greed zones, daily pump > +50%). The product uses personal.ts
+// (per-user stats), pipeline.ts (traderTypeOf) and panel.ts (copy) instead. See docs/SPEC.md decisions 2–5.
+//
 // Kural tabanlı trader tipi taslağı + panel cümlesi (yalnızca n ≥ 5 istatistiklerden).
 import type { WalletMetrics } from "./metrics.ts";
 import { ZONE_TR, zoneOf } from "./sentiment.ts";
