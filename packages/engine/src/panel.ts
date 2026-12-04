@@ -29,14 +29,20 @@ export interface PanelInput {
   ctx: TokenContext;
 }
 
-const PUMP_SUBJECT = "Your buys into tokens that pumped >20% in the last 24h";
-const POOL_SUBJECT = "Your buys in pools younger than 24h";
+const PUMP_SUBJECT = "After a >20% pump";
+const POOL_SUBJECT = "In pools younger than 24h";
 
+/** −0.78 → "−78%", 0.23 → "+23%", rounds to whole percent; −0.4% and +0.4% both read "0%". */
+export function pctText(x: number | null): string {
+  if (x == null) return "n/a";
+  const r = Math.round(x * 100);
+  return r > 0 ? `+${r}%` : r < 0 ? `−${Math.abs(r)}%` : "0%";
+}
+
+// Both groups' medians shown separately (owner decision): no "X points worse" wording. Verdict rules unchanged.
 function findingText(subject: string, s: SignalStat): string {
-  const d = Math.round(Math.abs(s.diffPts ?? 0));
-  if (s.verdict === "worse") return `${subject} did ${d} points worse than your other buys (n=${s.nYes}).`;
-  if (s.verdict === "better") return `${subject} did ${d} points better than your other buys (n=${s.nYes}). This style has worked for you.`;
-  return `${subject} did about the same as your other buys (n=${s.nYes}).`;
+  const base = `${subject}, your buys returned ${pctText(s.medYes)} (median 30d, n=${s.nYes}). Your other buys: ${pctText(s.medNo)} (n=${s.nNo}).`;
+  return s.verdict === "better" ? `${base} This style has worked for you.` : base;
 }
 
 function tokenLine(ctx: TokenContext): PanelLine {
@@ -64,7 +70,7 @@ export function decidePanel({ profile, profileStatus, ctx }: PanelInput): PanelP
     if (pump.verdict === "insufficient") {
       lines.push({
         kind: "cold_start", tone: pumped ? "warn" : "neutral", source: "aggregate", n: AGGREGATE_PUMP.nYes,
-        text: `General Mood Mirror data: buys into tokens that pumped >20% in the last 24h did ${Math.abs(AGGREGATE_PUMP.diffPts)} points worse than the same traders' other buys (n=${AGGREGATE_PUMP.nYes}).`,
+        text: `General Mood Mirror data (${AGGREGATE_PUMP.wallets} traders): after a >20% pump, buys had a lower median 30d return than the same traders' other buys (n=${AGGREGATE_PUMP.nYes}).`,
       });
     } else {
       const tone: Tone = pump.verdict === "better" ? "ok" : pump.verdict === "worse" && pumped ? "warn" : "neutral";

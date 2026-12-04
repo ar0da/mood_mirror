@@ -5,9 +5,10 @@ import { AGGREGATE_PUMP, decidePanel, type PanelPayload } from "../src/panel.ts"
 import type { SignalStat, Verdict } from "../src/personal.ts";
 import type { Profile } from "../src/pipeline.ts";
 
-function stat(key: "pump_s_20" | "yeni_pool_24", verdict: Verdict, diffPts = -32, nYes = 14): SignalStat {
+/** medYes / medNo are median 30-day returns as fractions (−0.78 = −78%). */
+function stat(key: "pump_s_20" | "yeni_pool_24", verdict: Verdict, medYes = -0.5, medNo = 0.2, nYes = 14, nNo = 19): SignalStat {
   return {
-    key, verdict, diffPts, nYes, nNo: 19, q: 0.01, p: 0.01, medYes: 0, medNo: 0, lossYes: 0, lossNo: 0, lossDiffPts: 0,
+    key, verdict, diffPts: (medYes - medNo) * 100, nYes, nNo, q: 0.01, p: 0.01, medYes, medNo, lossYes: 0, lossNo: 0, lossDiffPts: 0,
     sufficient: verdict !== "insufficient",
   };
 }
@@ -57,7 +58,7 @@ describe("decidePanel", () => {
   it("cold start → labeled aggregate line, warn only when pumped, never an interstitial", () => {
     const p = decidePanel({ profile: profile(stat("pump_s_20", "insufficient")), profileStatus: "ready", ctx: ctx() });
     const c = line(p, "cold_start")!;
-    assert.equal(c.text, "General Mood Mirror data: buys into tokens that pumped >20% in the last 24h did 32 points worse than the same traders' other buys (n=50).");
+    assert.equal(c.text, "General Mood Mirror data (5 traders): after a >20% pump, buys had a lower median 30d return than the same traders' other buys (n=50).");
     assert.equal(c.source, "aggregate");
     assert.equal(c.n, AGGREGATE_PUMP.nYes);
     assert.equal(c.tone, "warn");
@@ -67,10 +68,10 @@ describe("decidePanel", () => {
   });
 
   it("worse + pumped → warn line with n and an interstitial", () => {
-    const p = decidePanel({ profile: profile(stat("pump_s_20", "worse", -101.1, 14)), profileStatus: "ready", ctx: ctx() });
+    const p = decidePanel({ profile: profile(stat("pump_s_20", "worse", -0.78, 0.23, 14, 19)), profileStatus: "ready", ctx: ctx() });
     assert.deepEqual(line(p, "pump"), {
       kind: "pump", tone: "warn", source: "you", n: 14,
-      text: "Your buys into tokens that pumped >20% in the last 24h did 101 points worse than your other buys (n=14).",
+      text: "After a >20% pump, your buys returned −78% (median 30d, n=14). Your other buys: +23% (n=19).",
     });
     assert.equal(p.interstitial, true);
   });
@@ -82,33 +83,33 @@ describe("decidePanel", () => {
   });
 
   it("better → ok tone, 'worked for you', no interstitial", () => {
-    const p = decidePanel({ profile: profile(stat("pump_s_20", "better", 45, 9)), profileStatus: "ready", ctx: ctx() });
+    const p = decidePanel({ profile: profile(stat("pump_s_20", "better", 0.6, 0.15, 9, 19)), profileStatus: "ready", ctx: ctx() });
     const l = line(p, "pump")!;
-    assert.equal(l.text, "Your buys into tokens that pumped >20% in the last 24h did 45 points better than your other buys (n=9). This style has worked for you.");
+    assert.equal(l.text, "After a >20% pump, your buys returned +60% (median 30d, n=9). Your other buys: +15% (n=19). This style has worked for you.");
     assert.equal(l.tone, "ok");
     assert.equal(p.interstitial, false);
   });
 
   it("no_difference → neutral 'about the same'", () => {
-    const p = decidePanel({ profile: profile(stat("pump_s_20", "no_difference", -4, 12)), profileStatus: "ready", ctx: ctx() });
-    assert.equal(line(p, "pump")!.text, "Your buys into tokens that pumped >20% in the last 24h did about the same as your other buys (n=12).");
+    const p = decidePanel({ profile: profile(stat("pump_s_20", "no_difference", -0.02, 0.004, 12, 19)), profileStatus: "ready", ctx: ctx() });
+    assert.equal(line(p, "pump")!.text, "After a >20% pump, your buys returned −2% (median 30d, n=12). Your other buys: 0% (n=19).");
     assert.equal(line(p, "pump")!.tone, "neutral");
     assert.equal(p.interstitial, false);
   });
 
   it("new pool only when the token is new AND the user's own stat is significant, in the user's direction", () => {
-    const worse = profile(stat("pump_s_20", "no_difference"), stat("yeni_pool_24", "worse", -44, 9));
+    const worse = profile(stat("pump_s_20", "no_difference"), stat("yeni_pool_24", "worse", -0.5, -0.06, 9, 51));
     const p = decidePanel({ profile: worse, profileStatus: "ready", ctx: ctx({ isNewPool: true }) });
     assert.deepEqual(line(p, "new_pool"), {
       kind: "new_pool", tone: "warn", source: "you", n: 9,
-      text: "Your buys in pools younger than 24h did 44 points worse than your other buys (n=9).",
+      text: "In pools younger than 24h, your buys returned −50% (median 30d, n=9). Your other buys: −6% (n=51).",
     });
     assert.equal(p.interstitial, true);
 
-    const better = profile(stat("pump_s_20", "no_difference"), stat("yeni_pool_24", "better", 355, 7));
+    const better = profile(stat("pump_s_20", "no_difference"), stat("yeni_pool_24", "better", 3.4, -0.15, 7, 25));
     const b = decidePanel({ profile: better, profileStatus: "ready", ctx: ctx({ isNewPool: true }) });
     assert.equal(line(b, "new_pool")!.tone, "ok");
-    assert.equal(line(b, "new_pool")!.text, "Your buys in pools younger than 24h did 355 points better than your other buys (n=7). This style has worked for you.");
+    assert.equal(line(b, "new_pool")!.text, "In pools younger than 24h, your buys returned +340% (median 30d, n=7). Your other buys: −15% (n=25). This style has worked for you.");
     assert.equal(b.interstitial, false);
 
     assert.equal(line(decidePanel({ profile: worse, profileStatus: "ready", ctx: ctx({ isNewPool: false }) }), "new_pool"), undefined);
