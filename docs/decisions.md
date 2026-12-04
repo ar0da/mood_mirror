@@ -18,20 +18,58 @@ Product decisions live in [SPEC.md](SPEC.md) and are not repeated here. This fil
 
 **Why:** The engine was written this way and works. Node's own type stripping cannot run it, because `cg.ts` uses constructor parameter properties. A bundler is needed only for the extension (D5).
 
-## D3. Hosting: one long-running Node server with SQLite, not Vercel serverless (2026-12-05)
+## D3. Hosting: one Node server with SQLite on Railway's free plan, not Vercel serverless (2026-12-05, updated the same day)
 
-**Decision:** The API runs as a single Node process (Hono on `@hono/node-server`) with a SQLite file (`node:sqlite`, built into Node 24, no native build) on a persistent volume. Default host: **Railway** (Hobby plan, volume mounted at `/data`); fallback **Fly.io** with a volume. The pricing and volume support of both are verified on Dec 8, before deploying (milestone M4).
+**Decision:** The API runs as a single Node process (Hono on `@hono/node-server`) with one SQLite file (`node:sqlite`, built into Node 24, no native build) on a Railway volume mounted at `/data`. **Plan: Railway free** (owner decision). Its limits: 0.5 GB RAM, a 0.5 GB volume, and the service sleeps when idle. The design below is built around those three limits.
+
+### Living with a sleeping service
+
+- **All state that matters is in SQLite on the volume:** CoinGecko responses, finished profiles, profile build jobs and the call counters. Memory holds only what a single build needs.
+- **Profile jobs are durable.** Table `profile_jobs(wallet PK, status queued|running|done|error, step, attempts, created_at, updated_at, error)`. On boot, every `running` row goes back to `queued` and the queue restarts. A restarted build replays its earlier CoinGecko calls from the response cache, so in practice it resumes where it stopped and makes no new calls for finished steps. After 3 failed attempts a job stays `error` and is retried only on the next request for that wallet.
+- **Cold start is measured, not guessed.** The server records `bootStartedAt` (first line of `server.ts`) and `readyAt` (after the DB is open, the stale jobs are requeued and the port is listening) and reports `boot.readyMs` in `/health`. M4 measures the full wake-up time as the client sees it (the service is asleep, then one request comes in: time to first byte), 5 trials, and records the median and maximum here.
+- **The extension has a loading state for it.** A request that has not answered after 1.5 s shows "Waking up Mood Mirror…" in the panel. The first request after idle gets a 30 s timeout (8 s otherwise) and one retry. While a profile builds, the panel shows "Analyzing your history…" and polls.
+
+### Living with 0.5 GB RAM
+
+- **One profile build at a time** (job queue concurrency 1). CoinGecko's rate limit makes parallel builds pointless anyway.
+- **The engine's in-memory stores are emptied after each build** (`resetStores()`: price, hourly and pool maps). Sharing between users goes through the SQLite response cache, not memory.
+- The process is started with `node --max-old-space-size=320` so that V8 garbage-collects before the container is killed. `/health` reports RSS and heap.
+
+### Living with a 0.5 GB volume
+
+- **Response bodies are stored gzip-compressed** (`node:zlib`). JSON from CoinGecko compresses well; the uncompressed research cache was 23 MB for 9 wallets.
+- **Size cap with eviction:** soft limit 350 MB (`CACHE_MAX_BYTES`). Above it, responses are evicted by `last_used_at`, oldest first, until the DB is under 300 MB. Finished profiles and job rows are never evicted. Followed by `VACUUM` at most once a day, because SQLite does not shrink the file otherwise.
+- **`/health` shows how full it is** (below), so a size problem is visible before it is an outage.
+
+### `/health`
+
+`GET /health` → `200`, no secrets, cheap (counts come from indexed columns):
+
+```json
+{
+  "ok": true,
+  "uptimeS": 512,
+  "boot": { "startedAt": "…", "readyMs": 840 },
+  "db": { "sizeBytes": 48230400, "maxBytes": 367001600 },
+  "cache": { "responses": 3120, "tokens": 412, "profiles": 9 },
+  "jobs": { "queued": 0, "running": 1, "error": 0 },
+  "coingecko": { "callsSinceBoot": 133, "callsToday": 610, "callsThisMonth": 4210, "cacheHitsSinceBoot": 2875 },
+  "memory": { "rssMb": 142, "heapUsedMb": 61 }
+}
+```
+
+`cache.tokens` = the number of distinct token mints with cached OHLCV (the `responses` table has a `token` column, filled from the request path). The CoinGecko counters live in a `cg_calls(day PK, calls)` table, so they survive sleep. `callsThisMonth` is what to watch against the 500k credits/month quota.
 
 **Why not Vercel + a hosted store (Upstash Redis / Turso / Vercel KV):**
 
 1. **Rate limit is global.** CoinGecko allows 500 requests/min per key. The engine enforces it with an in-process gap between calls. Parallel serverless invocations each get their own limiter, so two concurrent profile builds can produce 429 storms and burn retries. One process gives one limiter for free.
-2. **Profile builds are long.** A cold profile takes 30–65 s and 61–139 CoinGecko calls (measured), longer with retries and backoff. On serverless that needs a background-job product and resumable work. In one process it is an in-memory job plus polling.
+2. **Profile builds are long.** A cold profile takes 30–65 s and 61–139 CoinGecko calls (measured), longer with retries and backoff. On serverless that needs a background-job product and resumable work. In one process it is a job row in SQLite plus polling.
 3. **The engine keeps state in memory.** Price, hourly and pool stores are module-level maps shared across wallets, which is how "OHLCV per token shared across users" (SPEC) is achieved cheaply. Serverless would turn each lookup into a network round trip to the store.
 4. **Same code locally and in production.** The response cache already maps a request label to a JSON body. Moving it from files to a SQLite table is a small change, and the local dev setup stays identical.
 
-**Cost:** One instance only (fine for a hackathon demo). Needs a host with a persistent volume, likely a paid plan of around $5/month (to confirm). Losing the volume is not fatal: the cache is rebuilt from CoinGecko.
+**Cost:** One instance only (fine for a hackathon demo). The first visitor after idle waits for the wake-up. A build can be interrupted by sleep; it then restarts from the cache. Losing the volume is not fatal: the cache is rebuilt from CoinGecko.
 
-**Revisit if:** the host has no usable volume (then use Turso/libSQL behind the same `CacheStore` interface), or traffic needs more than one instance.
+**Revisit if:** the measured wake-up (M4) makes the demo feel broken, in which case keep the service warm during judging or move to a paid plan without sleep; the DB keeps hitting the size cap; RSS gets near 0.5 GB during a build; or traffic needs more than one instance (then Turso/libSQL behind the same `CacheStore` interface).
 
 ## D4. The extension talks to the API through CORS, not an extra host permission (2026-12-05)
 
@@ -39,7 +77,7 @@ Product decisions live in [SPEC.md](SPEC.md) and are not repeated here. This fil
 
 **Why:** SPEC decision 9 limits permissions to `https://jup.ag/*`. Extension pages and service workers may make cross-origin requests to servers that allow them via CORS, with no host permission needed.
 
-**Open point:** Skip tracking needs local storage. `chrome.storage.local` needs the `"storage"` permission, which does not show an install warning. The alternative is IndexedDB in the service worker, which needs no permission. Owner to choose; see the plan's open questions.
+**Local storage (owner decision, 2026-12-05):** `chrome.storage.local` with the `"storage"` permission. It shows no install warning, and the popup, the background and the content script all reach it the same way. SPEC decision 9 is about host permissions; `"storage"` does not widen them. The SPEC wording now says "host permissions: only `https://jup.ag/*`".
 
 ## D5. Extension: vanilla TypeScript + esbuild, UI in a Shadow DOM (2026-12-05)
 
@@ -56,7 +94,12 @@ These implement SPEC decision 7. The thresholds below are not in the SPEC, so th
 - **Comparison:** median `r30` of flagged buys minus the median of the user's other buys, in points (`compare()` in `stats.ts`, 2000 seeded permutations, two-sided).
 - **Minimum n:** both groups must have n ≥ 5, or the stat is hidden (decision 7) and the cold-start aggregate is shown instead (decision 8).
 - **Multiple testing:** Benjamini–Hochberg across the tests run for one user (`pump_s_20`, `yeni_pool_24`).
-- **Significance:** q < 0.10. This is the threshold the signal test used for panel sentences (p < 0.1 on de-duplicated data), now applied after BH. *Proposed. Needs owner confirmation; see the plan's open questions.*
+- **When a personal stat counts as a finding (owner decision, 2026-12-05):** all three must hold:
+  1. q < 0.10 after BH (the signal test used p < 0.1 on de-duplicated data for panel sentences);
+  2. n ≥ 5 in both groups;
+  3. |difference| ≥ 10 points (`MIN_DIFF_PTS = 10`), so that small but "significant" differences are not shown as findings.
+
+  If n ≥ 5 holds but q or |difference| does not, the verdict is `no_difference`: neutral wording, no warning.
 - **Cold-start aggregate:** pooled, de-duplicated `pump_s_20` from the signal test: −32 points, n = 50 flagged / 102 other buys, 5 wallets, q = 0.025. To be refreshed by the aggregate report (milestone M7).
 
 ## D7. Live "new pool" context uses the token's oldest pool (2026-12-05)

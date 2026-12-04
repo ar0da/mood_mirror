@@ -4,7 +4,7 @@
 
 **Goal:** Ship the Mood Mirror Chrome extension and its API by the hackathon deadline. On jup.ag, a trader sees their own de-duplicated, statistically gated history for the token they are about to buy.
 
-**Architecture:** `packages/engine` turns a wallet's CoinGecko onchain trades into a `Profile` (per-user signal stats) and a token into a `TokenContext`. A pure `decidePanel()` combines the two into a panel payload. `apps/api` is one Node process (Hono + `node:sqlite` cache) that holds the CoinGecko key, builds profiles as background jobs and serves `/profile`, `/context` and `/panel`. `apps/extension` (MV3, vanilla TS + esbuild) reads the route and the wallet on jup.ag, asks the API and renders the panel in a Shadow DOM.
+**Architecture:** `packages/engine` turns a wallet's CoinGecko onchain trades into a `Profile` (per-user signal stats) and a token into a `TokenContext`. A pure `decidePanel()` combines the two into a panel payload. `apps/api` is one Node process on Railway's free plan (Hono, with `node:sqlite` on a volume holding the response cache, profiles and durable build jobs). It holds the CoinGecko key, builds profiles one at a time, survives sleep and wake, and serves `/health`, `/profile`, `/context` and `/panel`. `apps/extension` (MV3, vanilla TS + esbuild) reads the route and the wallet on jup.ag, asks the API and renders the panel in a Shadow DOM.
 
 **Tech Stack:** Node 24, TypeScript 7 via tsx, node:test, npm workspaces, Hono + @hono/node-server, node:sqlite, esbuild, Chrome MV3.
 
@@ -16,16 +16,18 @@
 - Extension permissions: `host_permissions: ["https://jup.ag/*"]` only (SPEC 9). API access via CORS (D4). Never signs, blocks or modifies a transaction.
 - The CoinGecko key exists only in the API's environment / the root `.env` (gitignored). Never in `apps/extension`, never in a commit. The pre-commit hook and `npm run check-secrets` must stay green.
 - Primary signal `pump_s_20`: token close 24 h before the buy → buy price change **> +20%** (strict), hourly OHLCV. Secondary `yeni_pool_24`: buy's pool younger than **24 h**, shown only when significant in the user's own data, in the user's own direction.
-- Statistics (SPEC 7, D6): one buy per token per UTC day (earliest); outcome `r30`; both groups **n ≥ 5** or hidden; BH across the user's tests; significant = **q < 0.10**; always show n.
+- Statistics (SPEC 7, D6): one buy per token per UTC day (earliest); outcome `r30`; both groups **n ≥ 5** or hidden; BH across the user's tests; a finding (worse/better) needs **q < 0.10 AND n ≥ 5 in both groups AND |diff| ≥ 10 points**; always show n.
 - Cold start (SPEC 8): when the personal pump stat is hidden, show the aggregate, labeled **"General Mood Mirror data"**: −32 points, n = 50 / 102 buys, 5 wallets (D6).
 - Every surface that shows CoinGecko data shows **"Data by CoinGecko API"**.
 - Copy is descriptive, never advice: "did X points worse than your other buys (n=N)". The disclaimer "Not financial advice" is in the panel footer and the README.
 - Fear & Greed is a context line only, never paired with a performance claim (SPEC 2).
+- `packages/engine/src/profile.ts` is legacy (research scripts only). Nothing in `apps/` imports it.
 - CoinGecko rate limit: 500 requests/min. One shared `CgClient` per process with `minGapMs = 150` (≤ 400/min).
+- Host: Railway free plan (D3). **0.5 GB RAM** → one build at a time, engine stores reset after each build, `--max-old-space-size=320`. **0.5 GB volume** → gzip bodies, soft cap 350 MB with LRU eviction down to 300 MB. **The service sleeps** → everything that must survive is in SQLite, `running` jobs are requeued on boot, and the extension has a "Waking up…" state.
 
 ## Review Focus
 
-1. **The first visit, while the profile builds (30–65 s).** Expect a panel that says "Analyzing your history…" with the live token line, which updates itself when the profile is ready; the swap stays usable the whole time. Pinned by `panel.test.ts › building profile` (T1.5) and `api.test.ts › 202 while building` (T1.6).
+1. **The first visit after idle: the API is asleep, then the profile builds (30–65 s), and the service may even sleep mid-build.** Expect "Waking up Mood Mirror…", then "Analyzing your history…" with the live token line, then the profile, with no manual reload. An interrupted build resumes on its own. The swap stays usable the whole time. Pinned by `panel.test.ts › building profile` (T1.5), `api.test.ts › 202 while building` and `jobs.test.ts › running job is requeued on boot` (T1.6), and `api-client.test.ts › slow first response → waking state` (T2.4).
 2. **A wallet with few or no trades, or a wallet whose pump groups have n < 5.** Expect the labeled cold-start aggregate line, never an empty panel or an error. Pinned by `panel.test.ts › cold start` (T1.5).
 3. **A token CoinGecko has no OHLCV for (a pump.fun token minutes old).** Expect the "24h change unavailable" line and no pump tone, no interstitial. Pinned by `context.test.ts › no ohlcv` (T1.4) and `panel.test.ts › unknown change` (T1.5).
 4. **jup.ag route edge cases:** client-side URL changes without a reload, a missing `buy` param, `sell == buy`, symbol-style URLs (`/swap/SOL-USDC`), and repeated navigation. Expect exactly one panel, always for the current buy token, and nothing on unsupported routes. Pinned by `route.test.ts` (T2.2).
@@ -35,7 +37,7 @@
 
 ## Milestone overview
 
-The order follows the SPEC timeline, except that the stretch days move **after** E2E, README and video (owner request: stretch comes last). Under the SPEC rule "update this file first", the SPEC timeline is updated once the owner approves this order.
+The order follows the SPEC timeline. The stretch days come **after** E2E, README and video (owner decision, 2026-12-05; the SPEC timeline is updated to match).
 
 | Date | Milestone | Cuttable? |
 |---|---|---|
@@ -47,8 +49,8 @@ The order follows the SPEC timeline, except that the stretch days move **after**
 | Dec 10 | **M6** Skip tracking + "skipping saved you $X" | "$X" part yes |
 | Dec 11 | **M7** E2E testing, demo wallets, aggregate report | No |
 | Dec 12 | **M8** README, screenshots, demo video v1 (submission-ready) | No |
-| Dec 13 | **M9** Stretch A: Jupiter limit-order action *or* signed skip records | Yes |
-| Dec 14 | **M10** Stretch B: profile website + share card; re-record video if stretch landed | Yes |
+| Dec 13 | **M9** Stretch A: "Place a limit order lower" via jup.ag's own prefilled limit-order UI | Yes |
+| Dec 14 | **M10** Stretch B: signed skip records on a minimal profile website + share card; re-record video if a stretch landed | Yes |
 | Dec 15 | **M11** Final checks, submit | No |
 
 **Gate rule:** a stretch milestone starts only if M1–M8 acceptance criteria are all green.
@@ -94,7 +96,7 @@ The order follows the SPEC timeline, except that the stretch days move **after**
 **Interfaces:**
 - Consumes: `BuySignals` and `SignalKey` (`signals.ts`); `compare`, `bhAdjust`, `Comparison` (`stats.ts`).
 - Produces:
-  - `const SIG_Q = 0.10`
+  - `const SIG_Q = 0.10`, `const MIN_DIFF_PTS = 10`
   - `type Verdict = "worse" | "better" | "no_difference" | "insufficient"`
   - `interface SignalStat extends Comparison { key: SignalKey; q: number | null; verdict: Verdict }`
   - `interface PersonalStats { pump: SignalStat; newPool: SignalStat; nBuys: number; nBuysDedup: number; nBuysWithR30: number }`
@@ -104,7 +106,7 @@ The order follows the SPEC timeline, except that the stretch days move **after**
 
 - [ ] **Step 1: Write failing tests:**
   - `dedup keeps the earliest buy per token per UTC day`: T1 at 10:00 and 15:00 on the same day leaves one buy (10:00); T1 on two different days leaves two; T1 and T2 on the same day leave two.
-  - `verdictOf`: nYes = 4 → `"insufficient"`; sufficient, q = 0.05, diffPts = −30 → `"worse"`; q = 0.05, diffPts = +40 → `"better"`; q = 0.2 → `"no_difference"`; q = 0.10 exactly → `"no_difference"` (strict `<`).
+  - `verdictOf`: nYes = 4 → `"insufficient"`; sufficient, q = 0.05, diffPts = −30 → `"worse"`; q = 0.05, diffPts = +40 → `"better"`; q = 0.2 → `"no_difference"`; q = 0.10 exactly → `"no_difference"` (strict `<`); q = 0.01, diffPts = −9.9 → `"no_difference"`; q = 0.01, diffPts = −10 → `"worse"` (`|diff| ≥ 10` inclusive); q = 0.01, diffPts = +10 → `"better"`.
   - `personalStats` on 8 flagged buys with r30 −0.8…−0.1 and 8 others with +0.1…+0.8, where all `yeni_pool_24` are null: `pump.verdict === "worse"`, `newPool.verdict === "insufficient"`, `pump.q === pump.p` (one test in the BH family).
   - Buys with `r30 === null` are not counted in n.
 - [ ] **Step 2: Run** and expect FAIL. **Step 3: Implement.** **Step 4: Run** and expect PASS.
@@ -122,8 +124,9 @@ The order follows the SPEC timeline, except that the stretch days move **after**
   - `type ProfileStep = "trades" | "prices" | "hourly" | "pools" | "stats"`
   - `function traderTypeOf(stats: PersonalStats, isBot: boolean): TraderType`. Precedence: bot_like > pump_chaser (pump worse) > momentum_rider (pump better) > new_pool_hunter (newPool better) > not_enough_data (both insufficient) > no_clear_pattern.
   - `async function buildProfile(cg: CgClient, wallet: string, opts?: { asOf?: Date; maxTrades?: number /* 3000 */; maxCalls?: number /* 250 */; tz?: string /* "UTC" */; onProgress?: (s: ProfileStep) => void }): Promise<Profile>`
+  - `function resetStores(): void`: clears `priceStore`, `hourStore` and `poolCreated`. `buildProfile` calls it in a `finally` block (0.5 GB RAM, D3).
 
-- [ ] **Step 1: Write failing tests** for `traderTypeOf` covering each precedence branch. One test per branch; build the `PersonalStats` fixtures by hand.
+- [ ] **Step 1: Write failing tests** for `traderTypeOf` covering each precedence branch. One test per branch; build the `PersonalStats` fixtures by hand. Also `resetStores empties all three stores`.
 - [ ] **Step 2: Run** and expect FAIL. **Step 3: Implement.** Port the per-wallet flow of `scripts/sinyal-test.ts` `processWallet` (lines 118–200): trades → bot check → classify → daily prices per bought token (from `firstBuyDay − 1` to `asOf`) → `enrich(…, asOf)` → pools → hourly 24 h-before price for each buy (stop spending when `cg.calls − start ≥ maxCalls − 20`) → `computeSignals` → `personalStats(buys, hash(wallet))`. For bot-like wallets, skip the prices, pools and hourly steps and return insufficient stats (this saves calls).
 - [ ] **Step 4: Run** unit tests and expect PASS. Then run the regression: `npm run profile -w packages/engine -- 1y3V1fZHhFLQ8xGXHNt9BNBuBSoto2NXS8YBdx3Uy9w --as-of=2026-12-04T22:05:00Z` and `… HKqeFUrjncNpoc9PmiMe8hXGewCd75T5NhKuLTdKsZPS …`. Compare with `docs/research/SINYAL-TESTI.md` (1y3V: pump −101, 14/19; new pool +355, 7/25. HKqe: new pool −44, 9/51) within the M1 tolerance. Record the output in the commit message.
 - [ ] **Step 5: Commit** `feat(engine): buildProfile pipeline and profile CLI`
@@ -169,24 +172,33 @@ The order follows the SPEC timeline, except that the stretch days move **after**
 
 ### Task 1.6: API server
 
-**Files:** Create `apps/api/src/{server.ts,app.ts,sqlite-cache.ts,jobs.ts,validate.ts}` and `apps/api/test/api.test.ts`. Modify `apps/api/package.json` (add deps `hono`, `@hono/node-server`; scripts `dev`, `start`, `test`, `typecheck`) and add `apps/api/tsconfig.json`.
+**Files:** Create `apps/api/src/{server.ts,app.ts,db.ts,sqlite-cache.ts,jobs.ts,health.ts,validate.ts}` and `apps/api/test/{api.test.ts,jobs.test.ts,sqlite-cache.test.ts}`. Modify `apps/api/package.json` (add deps `hono`, `@hono/node-server`; scripts `dev`, `start` = `node --max-old-space-size=320 --import tsx src/server.ts`, `test`, `typecheck`) and add `apps/api/tsconfig.json`.
 
 **Interfaces:**
-- Consumes: `CgClient`, `CacheStore`, `buildProfile`, `getTokenContext`, `decidePanel`.
+- Consumes: `CgClient`, `CacheStore`, `buildProfile`, `resetStores`, `getTokenContext`, `decidePanel`.
+- Produces: the schema (`db.ts`, `openDb(path: string): DatabaseSync`, idempotent `CREATE TABLE IF NOT EXISTS`):
+  - `responses(key TEXT PK, category TEXT, token TEXT NULL, status INT, body BLOB /* gzip */, bytes INT, fetched_at INT, last_used_at INT)`, with indexes on `token` and `last_used_at`
+  - `profiles(wallet TEXT PK, json TEXT, built_at INT)`
+  - `profile_jobs(wallet TEXT PK, status TEXT /* queued|running|done|error */, step TEXT NULL, attempts INT, created_at INT, updated_at INT, error TEXT NULL)`
+  - `cg_calls(day TEXT PK /* YYYY-MM-DD UTC */, calls INT)`
 - Produces (HTTP, JSON):
-  - `GET /health` → `200 { ok: true }`
+  - `GET /health` → `200` with the shape in D3 (`ok, uptimeS, boot, db, cache, jobs, coingecko, memory`)
   - `GET /profile/:wallet` → `200 Profile` | `202 { status: "building", startedAt }` | `400 { error: "invalid_wallet" }` | `503 { error: "upstream", retryAfter }`
   - `GET /context/:mint` → `200 TokenContext` | `400 { error: "invalid_mint" }`
   - `GET /panel?wallet=&mint=` → `200 PanelPayload`. A missing wallet means `no_wallet`; a building profile means `status: "building"`.
   - `function createApp(deps: { cg: CgClient; jobs: ProfileJobs; now?: () => Date }): Hono` (testable without a network)
-  - `class SqliteCache implements CacheStore { constructor(path: string) }`, table `responses(key TEXT PRIMARY KEY, status INT, body TEXT, fetched_at INT)`
-  - `class ProfileJobs { constructor(build: (wallet: string) => Promise<Profile>, store: SqliteProfileStore, opts?: { concurrency?: 2; maxAgeMs?: 24h }); get(wallet): { status: "ready"; profile } | { status: "building"; startedAt } | { status: "error"; message } }`. One in-flight build per wallet. Serve a stale profile (> 24 h) and rebuild in the background.
+  - `class SqliteCache implements CacheStore { constructor(db: DatabaseSync, opts?: { maxBytes?: 350 MB; targetBytes?: 300 MB }); evictIfNeeded(): number /* rows removed */; stats(): { responses: number; tokens: number; sizeBytes: number } }`. `set` gzips the body and fills `token` from the label (`/tokens/{mint}/` paths), `get` gunzips it and bumps `last_used_at`. `CgClient` reports each network call to a `onNetworkCall()` hook that increments `cg_calls` for today.
+  - `class ProfileJobs { constructor(db: DatabaseSync, build: (wallet: string, onStep: (s: ProfileStep) => void) => Promise<Profile>, opts?: { maxAttempts?: 3; maxAgeMs?: 24h }); recover(): number /* running → queued, returns count */; get(wallet): { status: "ready"; profile } | { status: "building"; step: ProfileStep | null; startedAt } | { status: "error"; message }; counts(): { queued; running; error } }`. Concurrency 1; the worker takes the oldest `queued` row; one row per wallet. A stale profile (> 24 h) is served while a rebuild is queued. Each step change is written to `profile_jobs.step`.
+  - `server.ts` boot order: record `bootStartedAt` → `openDb(DATA_DIR/mood-mirror.db)` → `jobs.recover()` → start the worker → listen → record `readyAt` and log `boot readyMs=…`. `evictIfNeeded()` runs after every finished build and once an hour; `VACUUM` at most once a day.
   - Validation: base58 `^[1-9A-HJ-NP-Za-km-z]{32,44}$` for both wallet and mint.
   - CORS: allow origins from `ALLOWED_ORIGINS` (comma-separated; `chrome-extension://…`; `http://localhost:*` in dev).
-  - Per-IP limit: 60 requests/min → `429`.
-  - Env: `COINGECKO_API_KEY`, `DATA_DIR` (default `./.data`), `PORT` (default 8787), `ALLOWED_ORIGINS`.
-- [ ] **Step 1: Failing tests** using `app.request()` with a fake `ProfileJobs` and a stub `cg`: `invalid wallet → 400`, `202 while building`, `ready → 200 Profile`, `panel without wallet → no_wallet payload`, `upstream error → 503 with retryAfter`, `CORS header only for allowed origin`, `61st request in a minute → 429`.
-- [ ] **Step 2–4:** FAIL → implement → PASS. Then run it manually with `npm run dev -w apps/api` and the curl checks from the M1 acceptance.
+  - Per-IP limit: 60 requests/min → `429` (`/health` is exempt).
+  - Env: `COINGECKO_API_KEY`, `DATA_DIR` (default `./.data`, `/data` on Railway), `PORT` (default 8787), `ALLOWED_ORIGINS`, `CACHE_MAX_BYTES`.
+- [ ] **Step 1: Failing tests:**
+  - `api.test.ts` uses `app.request()` with a fake `ProfileJobs` and a stub `cg`: `invalid wallet → 400`, `202 while building (includes step)`, `ready → 200 Profile`, `panel without wallet → no_wallet payload`, `upstream error → 503 with retryAfter`, `CORS header only for allowed origin`, `61st request in a minute → 429`, `/health has every D3 field and no key`.
+  - `jobs.test.ts` (in-memory `:memory:` DB, fake `build`): `running job is requeued on boot` (insert a `running` row, `recover()` returns 1, the worker builds it); `one build at a time` (two wallets queued; the second starts after the first resolves); `failed build retried up to 3 attempts then error`; `stale profile served while rebuild queued`.
+  - `sqlite-cache.test.ts`: `round-trips a body through gzip`; `token column filled from /tokens/{mint}/ohlcv/hour`; `evicts oldest last_used_at until under target` (with a tiny `maxBytes`); `profiles and jobs untouched by eviction`; `cg_calls increments per network call, not per cache hit`.
+- [ ] **Step 2–4:** FAIL → implement → PASS. Then run it manually with `npm run dev -w apps/api` and the curl checks from the M1 acceptance. Kill the process during a build, restart it, and check that the job finishes with few or no new CoinGecko calls (`/health` → `coingecko.callsSinceBoot`).
 - [ ] **Step 5: Commit** `feat(api): profile/context/panel endpoints with SQLite cache and build jobs`
 
 ---
@@ -200,7 +212,7 @@ The order follows the SPEC timeline, except that the stretch days move **after**
 
 ### Task 2.1: Scaffold and build
 **Files:** `apps/extension/{manifest.json,build.mjs,tsconfig.json,package.json}`, `src/{background.ts,content.ts,wallet-main.ts,popup.ts,popup.html}`.
-- Manifest: MV3; `host_permissions: ["https://jup.ag/*"]`; `background.service_worker: "background.js"` (type module); content scripts on `https://jup.ag/*`: `content.js` (isolated, `document_idle`) and `wallet-main.js` (`"world": "MAIN"`, `document_start`); `action.default_popup`. `permissions` per open question Q2.
+- Manifest: MV3; `host_permissions: ["https://jup.ag/*"]`; `background.service_worker: "background.js"` (type module); content scripts on `https://jup.ag/*`: `content.js` (isolated, `document_idle`) and `wallet-main.js` (`"world": "MAIN"`, `document_start`); `action.default_popup`; `permissions: ["storage"]` (D4).
 - `build.mjs`: esbuild bundles each entry to `dist/`, copies the manifest, HTML and icons, and injects `MM_API_URL` (`--define`) from the env (default `http://localhost:8787`).
 - [ ] Build, load unpacked, confirm there are no errors on `chrome://extensions`. Commit `feat(extension): MV3 scaffold and build`.
 
@@ -214,18 +226,18 @@ The order follows the SPEC timeline, except that the stretch days move **after**
 ### Task 2.3: Wallet detection (MAIN world) and confirmation
 **Files:** `src/wallet-main.ts`, `src/content/wallet-bridge.ts`.
 - The MAIN script listens for `wallet-standard:register-wallet` and dispatches `wallet-standard:app-ready` with a `register` callback. It picks the first wallet with `accounts.length > 0`, falling back to `window.phantom?.solana?.publicKey?.toBase58()`. It posts `{ source: "mood-mirror", type: "wallet", address }` via `window.postMessage(…, location.origin)`. It reads only the public address and calls no wallet method except reading `accounts`.
-- The content script accepts messages only with `event.source === window`, the right `source` and a base58 address. The first time it sees an address it asks inside the panel: "Detected 4Xk…9a — analyze?" (Yes / Use another address). The confirmed address is stored (Q2).
+- The content script accepts messages only with `event.source === window`, the right `source` and a base58 address. The first time it sees an address it asks inside the panel: "Detected 4Xk…9a — analyze?" (Yes / Use another address). The confirmed address is stored in `chrome.storage.local`.
 - [ ] Manual check with Phantom and with no wallet. Commit `feat(extension): wallet detection with user confirmation`.
 
 ### Task 2.4: Background API client
 **Files:** `src/lib/api-client.ts`, `test/api-client.test.ts`, `src/background.ts`.
-- Produces: `async function fetchPanel(apiUrl: string, wallet: string | null, mint: string, fetchImpl = fetch): Promise<PanelPayload | null>` (null on any failure; 8 s timeout). The background answers `{ type: "panel", wallet, mint }` messages from the content script, caches by `wallet|mint` for 60 s, and re-polls every 5 s while `status === "building"` (max 3 min).
-- Tests: `200 → payload`; `500 → null`; `timeout → null`; `network error → null`; `building → caller polls` (fake timers).
+- Produces: `async function fetchPanel(apiUrl: string, wallet: string | null, mint: string, opts?: { fetchImpl?: typeof fetch; onWaking?: () => void }): Promise<PanelPayload | null>` (null on any failure). Timeouts: 30 s for the first request after 10 minutes without a successful API answer (the service may be asleep, D3), 8 s otherwise; one retry after a timeout or a 502/503. `onWaking` fires if no answer has arrived after 1.5 s. The background answers `{ type: "panel", wallet, mint }` messages from the content script, pushes a `{ type: "panel-state", state: "waking" }` message to the tab on `onWaking`, caches by `wallet|mint` for 60 s, and re-polls every 5 s while `status === "building"` (max 3 min).
+- Tests: `200 → payload`; `500 → null`; `timeout → null`; `network error → null`; `slow first response → waking state` (fake timers: answer at 4 s → `onWaking` called once, payload returned); `fast response → no waking state`; `first request after idle uses the 30 s timeout`; `building → caller polls`.
 - [ ] TDD cycle. Commit `feat(extension): background API client`.
 
 ### Task 2.5: Panel rendering
 **Files:** `src/content/panel.ts`, `src/content/panel.css` (inlined into the shadow root).
-- Produces: `function renderPanel(host: HTMLElement, p: PanelPayload | null): void` (null removes the panel). It renders lines in order with tone colors, the footer "Data by CoinGecko API · Not financial advice", and a close button (hidden until the next route change).
+- Produces: `function renderPanel(host: HTMLElement, p: PanelPayload | null): void` (null removes the panel) and `function renderLoading(host: HTMLElement, state: "waking" | "loading"): void` (a compact card with a spinner: "Waking up Mood Mirror…" or "Loading…"; replaced by `renderPanel`). It renders lines in order with tone colors, the footer "Data by CoinGecko API · Not financial advice", and a close button (hidden until the next route change).
 - Placement: a fixed-position card, bottom-right, not inside jup.ag's React tree (one host `div#mood-mirror-root` on `document.body`).
 - [ ] Manual check on 3 tokens (pumped, flat, no OHLCV). Commit `feat(extension): passive panel`.
 
@@ -243,10 +255,16 @@ The order follows the SPEC timeline, except that the stretch days move **after**
 
 ## M4 — Deploy and E2E on real jup.ag (Dec 8)
 
-**Scope:** confirm host pricing and volume support (D3); `apps/api/Dockerfile` (node:24-slim, `npm ci --workspaces`, `tsx src/server.ts`); `DATA_DIR=/data` on the volume; set `COINGECKO_API_KEY` and `ALLOWED_ORIGINS` (store ID + unpacked ID) in the host's secret store; health check `/health`.
-**Acceptance:** a cold `/profile` for a demo wallet completes on the host; a restart keeps the cache (the second build makes < 10 CoinGecko calls); the extension built with the production URL works on real jup.ag for 3 tokens; `npm run check-secrets` is green.
-**Risks:** the host needs a card or paid plan (owner decision, Q3); cold-start latency on the host.
-**Cut if late:** nothing. Fallback host: Fly.io, then Render without a disk (cache lost on restart, acceptable for the demo).
+**Scope:** Railway free plan (D3). `apps/api/Dockerfile` (node:24-slim, `npm ci --workspaces`, `npm run start -w apps/api`); a 0.5 GB volume mounted at `/data`, `DATA_DIR=/data`; set `COINGECKO_API_KEY`, `ALLOWED_ORIGINS` (store ID + unpacked ID) and `CACHE_MAX_BYTES=367001600` in Railway variables; health check `/health`; app sleeping on.
+**Acceptance:**
+- A cold `/profile` for a demo wallet completes on Railway; peak `memory.rssMb` in `/health` during the build stays under 400.
+- **Sleep and wake:** after the service sleeps, the cache and profiles are still there (the second build of the same wallet makes < 10 CoinGecko calls; `cache.profiles` unchanged).
+- **Interrupted build:** redeploy or restart in the middle of a build; after the restart the job resumes and finishes (`jobs.running` goes 1 → 0, the profile appears).
+- **Cold start measured:** 5 trials of service asleep → `curl -w '%{time_starttransfer}'` on `/health`; record the median and maximum wake time plus `boot.readyMs` in D3. The extension's "Waking up…" state is visible on a real wake.
+- The extension built with the production URL works on real jup.ag for 3 tokens; `npm run check-secrets` is green.
+
+**Risks:** wake-up too slow for a good first impression (mitigation: the waking state; during judging, keep the service warm or move to a paid plan, per D3 "Revisit"); free-plan limits differ from what we assumed (check the Railway dashboard on the day); the volume fills up (watch `db.sizeBytes`).
+**Cut if late:** nothing. Fallback if Railway's free plan does not work: Fly.io with a volume, or Render without a disk (cache lost on restart, acceptable for the demo).
 
 ## M5 — "Are you sure?" interstitial (Dec 9) — cuttable
 
@@ -257,7 +275,7 @@ The order follows the SPEC timeline, except that the stretch days move **after**
 
 ## M6 — Skip tracking and "skipping saved you $X" (Dec 10)
 
-**Scope:** `src/lib/skips.ts`: `record({ mint, ts, decision: "skip" | "buy_anyway", amountUsd: number | null })` in local storage (Q2), shown in the popup. API: `GET /price-change?mint=&since=<unix>` → `{ priceThen, priceNow, change }` (hourly OHLCV, cached). Popup: "Skipping saved you $X" = Σ over skips with a known amount of `amountUsd × −change` when the change is negative, shown with n.
+**Scope:** `src/lib/skips.ts`: `record({ mint, ts, decision: "skip" | "buy_anyway", amountUsd: number | null })` in `chrome.storage.local`, shown in the popup. API: `GET /price-change?mint=&since=<unix>` → `{ priceThen, priceNow, change }` (hourly OHLCV, cached). Popup: "Skipping saved you $X" = Σ over skips with a known amount of `amountUsd × −change` when the change is negative, shown with n.
 **Acceptance:** unit tests for the savings formula (a skip on a token that fell 40% with $50 → saved $20; a token that rose → counts as $0 saved and is shown honestly as "missed +Y%"); the popup lists skips.
 **Cut if late:** the "$X" computation (keep the skip list).
 
@@ -272,13 +290,16 @@ The order follows the SPEC timeline, except that the stretch days move **after**
 **Scope:** fill every _TODO_ in `README.md` (setup, "How CoinGecko API is used", "How Solana is used", trust and permissions with the MAIN-world explanation, 2–4 screenshots/GIFs, live demo link, unpacked install steps). Record a demo video of 3 minutes or less whose climax is the real jup.ag page, a real pumped token and the panel appearing; show both demo wallets.
 **Acceptance:** a fresh clone and the README steps work on a clean machine profile; the video link is public; after this milestone the project is submittable as is.
 
-## M9 — Stretch A (Dec 13) — only if M1–M8 are green
+## M9 — Stretch A: "Place a limit order lower" (Dec 13) — only if M1–M8 are green
 
-Pick one (owner decision, Q4): **(a)** "Skip → place a limit order lower" via the Jupiter Trigger API (verify the docs first; the extension only opens Jupiter's own UI prefilled, never signs), or **(b)** signed skip records (the website batch-signs with the wallet).
+**Scope:** a "Place a limit order lower" button in the panel and the interstitial. It opens jup.ag's **own** limit-order UI in a new tab, prefilled with the token and a lower price; the user reviews and signs on jup.ag. The extension adds **no signing, no transaction building and no wallet call**. The read-only promise (SPEC 9) stays intact.
+**Steps:** first verify jup.ag's limit-order page URL format and any prefill parameters (token pair, price, amount) by hand in the browser. Record the findings in `docs/research/JUP-LIMIT-URL.md`. Then implement `function limitOrderUrl(mint: string, suggestedPrice: number | null): string` in `src/lib/limit-url.ts`, with tests on the verified formats. Suggested price: the token's close 24 h ago when `pumped` (the pre-pump level); otherwise no price.
+**Fallback:** if prefilling is not supported, open the limit-order page with the right token only.
+**Acceptance:** the button opens the correct page with the token selected (and the price filled, if supported); nothing is signed or sent by the extension.
 
-## M10 — Stretch B (Dec 14) — only if M1–M8 are green
+## M10 — Stretch B: signed skip records (Dec 14) — only if M1–M8 are green
 
-Profile website (`apps/web`): paste an address → profile, an OG share card and "Share on X". If M9 or M10 landed, re-record the video.
+**Scope:** a minimal profile website (`apps/web`): paste or connect an address → profile, an OG share card and "Share on X". On the website, not in the extension, the user can batch-sign their skip records with their wallet (a message signature, no transaction). The extension stays read-only. If M9 or M10 landed, re-record the video.
 
 ## M11 — Final checks and submission (Dec 15)
 
@@ -288,8 +309,8 @@ Profile website (`apps/web`): paste an address → profile, an OG share card and
 
 ## Open questions for the owner
 
-- **Q1. Significance threshold:** q < 0.10 after BH (D6)?
-- **Q2. Local storage:** the `"storage"` permission (no install warning) or IndexedDB (no permission)?
-- **Q3. Host:** OK to pay about $5/month (Railway Hobby or Fly.io) for a persistent volume?
-- **Q4. Stretch A:** the limit order or signed skip records?
-- **Q5. Timeline change:** move the stretch days after E2E/README/video (this plan), and update the SPEC timeline to match?
+- ~~**Q1. Significance threshold:**~~ Decided: q < 0.10 AND n ≥ 5 in both groups AND |diff| ≥ 10 points (D6).
+- ~~**Q2. Local storage:**~~ Decided: `chrome.storage.local` with the `"storage"` permission (D4); SPEC 9 wording clarified.
+- ~~**Q3. Host:**~~ Decided: Railway free plan (D3).
+- ~~**Q4. Stretch A:**~~ Decided: limit order through jup.ag's own prefilled UI (M9); signed skip records are Stretch B (M10).
+- ~~**Q5. Timeline change:**~~ Approved; SPEC timeline updated.
