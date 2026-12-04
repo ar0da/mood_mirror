@@ -71,7 +71,7 @@ export async function fetchWalletTrades(
   cg: CgClient,
   wallet: string,
   maxTrades = 3000,
-  opts: { stopAfterEmpty?: number } = {},
+  opts: { stopAfterEmpty?: number; endMs?: number } = {},
 ): Promise<TradesResult> {
   const byId = new Map<string, Trade>();
   const logs: WindowLog[] = [];
@@ -120,7 +120,7 @@ export async function fetchWalletTrades(
 
   const topWindows: TradesResult["topWindows"] = [];
   let seen = false, streak = 0, stoppedEarly = false;
-  for (const [from, to] of windows()) {
+  for (const [from, to] of opts.endMs == null ? windows() : windows(30, FG_START_MS, opts.endMs)) {
     if (capped) break;
     const before = byId.size;
     await fetchWindow(from, to, true);

@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import type { Leg } from "../src/classify.ts";
+import { enrich } from "../src/metrics.ts";
 import { addDays, closeAt, type PriceSeries } from "../src/prices.ts";
-import { zoneOf } from "../src/sentiment.ts";
+import { zoneOf, type Sentiment } from "../src/sentiment.ts";
 import { botSignal, windows, type Trade } from "../src/trades.ts";
 
 function series(closes: Record<string, number>): PriceSeries {
@@ -23,6 +25,26 @@ describe("prices", () => {
   it("closeAt falls back to the previous candle and reports staleness", () =>
     assert.deepEqual(closeAt(s, "2025-01-04"), { close: 2, staleDays: 2 }));
   it("closeAt returns null before the first candle", () => assert.equal(closeAt(s, "2024-12-31"), null));
+});
+
+describe("enrich with an explicit `now` (profiles built as of a date)", () => {
+  const leg: Leg = {
+    side: "buy", token: "m", priceUsd: 1, amount: 1, volumeUsd: 1, ts: "2025-03-01T10:00:00Z", day: "2025-03-01",
+    txHash: "tx", source: "single", counterToken: "SOL", pool: null,
+  };
+  const sent: Sentiment = { byDay: new Map(), first: "", last: "", points: 0, labelMismatch: 0, labelMismatchExamples: [] };
+  const prices = new Map([["m", series({ "2025-02-28": 1, "2025-03-31": 2 })]]);
+
+  it("computes r30 when 30 days have passed by `now`", () => {
+    const [e] = enrich([leg], sent, prices, new Date("2025-04-15T00:00:00Z"));
+    assert.equal(e.r30, 1);
+    assert.equal(e.pendingFuture, false);
+  });
+  it("leaves r30 null when 30 days have not passed by `now`", () => {
+    const [e] = enrich([leg], sent, prices, new Date("2025-03-20T00:00:00Z"));
+    assert.equal(e.r30, null);
+    assert.equal(e.pendingFuture, true);
+  });
 });
 
 describe("zoneOf (Fear & Greed, context line only)", () => {

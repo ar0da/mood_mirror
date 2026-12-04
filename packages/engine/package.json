@@ -13,6 +13,7 @@
     "test": "tsx --test test/*.test.ts",
     "typecheck": "tsc -p .",
     "build-bases": "tsx scripts/build-bases.ts",
+    "profile": "tsx scripts/profile.ts",
     "motor-test": "tsx scripts/motor-test.ts",
     "sinyal-test": "tsx scripts/sinyal-test.ts"
   }

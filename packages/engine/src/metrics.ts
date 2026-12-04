@@ -20,10 +20,9 @@ export interface EnrichedLeg extends Leg {
   pendingFuture: boolean; // 30 gün henüz dolmadı
 }
 
-const todayUtc = () => new Date().toISOString().slice(0, 10);
-
-export function enrich(legs: Leg[], sent: Sentiment, prices: Map<string, PriceSeries>): EnrichedLeg[] {
-  const lastClosed = addDays(todayUtc(), -1); // bugünün mumu tamamlanmadı
+/** now: profilin hangi ana göre kurulduğu (varsayılan şimdi). r30 yalnızca now'dan önce kapanmış mumlardan. */
+export function enrich(legs: Leg[], sent: Sentiment, prices: Map<string, PriceSeries>, now: Date = new Date()): EnrichedLeg[] {
+  const lastClosed = addDays(now.toISOString().slice(0, 10), -1); // bugünün mumu tamamlanmadı
   return legs.map((l) => {
     const fgDay = sent.byDay.get(l.day);
     const ps = prices.get(l.token);
