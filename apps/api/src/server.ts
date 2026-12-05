@@ -6,7 +6,7 @@ import { CgClient } from "@mood-mirror/engine/cg";
 import { getTokenContext } from "@mood-mirror/engine/context";
 import { buildProfile } from "@mood-mirror/engine/pipeline";
 import { createApp } from "./app.ts";
-import { countCall, openDb } from "./db.ts";
+import { countCall, openDb, purgeStale } from "./db.ts";
 import { buildHealth } from "./health.ts";
 import { ProfileJobs } from "./jobs.ts";
 import { SqliteCache } from "./sqlite-cache.ts";
@@ -42,8 +42,10 @@ const app = createApp({
   allowedOrigins: ALLOWED_ORIGINS,
 });
 
+purgeStale(db); // privacy policy: 30 days unused → deleted; also hourly below
 let lastVacuum = 0;
 setInterval(() => {
+  purgeStale(db);
   cache.evictIfNeeded();
   if (Date.now() - lastVacuum > 24 * 3_600_000) {
     db.exec("VACUUM");

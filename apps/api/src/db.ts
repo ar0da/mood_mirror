@@ -54,6 +54,20 @@ export function callCounts(db: DatabaseSync, now = new Date()): { callsToday: nu
   return { callsToday: t?.calls ?? 0, callsThisMonth: Number(m.n) };
 }
 
+/** Privacy policy: wallet data unused for this long is deleted. A profile in use is rebuilt every 24 h, so `built_at` tracks use. */
+export const RETENTION_MS = 30 * 86_400_000;
+
+/** Deletes profiles, finished jobs and cached responses unused for RETENTION_MS. Queued or running jobs stay. */
+export function purgeStale(db: DatabaseSync, now = Date.now()): { profiles: number; jobs: number; responses: number } {
+  const cutoff = now - RETENTION_MS;
+  const n = (sql: string) => Number(db.prepare(sql).run(cutoff).changes);
+  return {
+    profiles: n("DELETE FROM profiles WHERE built_at < ?"),
+    jobs: n("DELETE FROM profile_jobs WHERE updated_at < ? AND status IN ('done', 'error')"),
+    responses: n("DELETE FROM responses WHERE last_used_at < ?"),
+  };
+}
+
 /** File size as SQLite sees it (page_count × page_size). */
 export function dbSizeBytes(db: DatabaseSync): number {
   const pc = db.prepare("PRAGMA page_count").get() as { page_count: number };
