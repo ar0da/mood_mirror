@@ -275,6 +275,8 @@ Old M3 (popup, store) and M4 (deploy) merged, deploy first; the extension parts 
 **Risks:** wake-up too slow for a good first impression (mitigation: the waking state; during judging, keep the service warm or move to a paid plan, per D3 "Revisit"); free-plan limits differ from what we assumed (check the Railway dashboard on the day); the volume fills up (watch `db.sizeBytes`).
 **Cut if late:** nothing. Fallback if Railway's free plan does not work: Fly.io with a volume, or Render without a disk (cache lost on restart, acceptable for the demo).
 
+**Status 2026-12-05:** deployed at `https://mood-mirrorapi-production.up.railway.app`. Done: cold profile (26 s, peak RSS 113 MB), sleep and wake ×5 (median 1.58 s, max 2.93 s, data kept; numbers in D3), `check-secrets` green. Still to do: the interrupted-build test (restart during a build), and seeing "Waking up…" in the extension on a real wake.
+
 ### M3b — Production build (Dec 6)
 
 **Scope:** `build.mjs`: a production build (`NODE_ENV=production`) fails unless `MM_API_URL` is set to an `https://` URL; a dev build keeps `http://localhost:8787`. New build setting `MM_INTERSTITIAL` (default: on in dev, **off** in production for v0.1). `npm run zip -w apps/extension` builds for production and writes `apps/extension/release/mood-mirror-<version>.zip`. No minification, no obfuscation (D9).
