@@ -14,14 +14,18 @@ import { addDays, ensurePrices, priceStore } from "../src/prices.ts";
 import { resetStores } from "../src/pipeline.ts";
 import { loadSentiment } from "../src/sentiment.ts";
 import { computeSignals, SIGNALS, type SignalKey } from "../src/signals.ts";
-import { botSignal, fetchWalletTrades, type Trade } from "../src/trades.ts";
+import { botSignal, fetchWalletTrades, windows, type Trade } from "../src/trades.ts";
 
-const TOTAL_BUDGET = Number(process.env.CG_BUDGET ?? 2000);
-const RESERVE_STEP4 = Number(process.env.CG_RESERVE_STEP4 ?? 150); // holders_chart calls in scripts/sinyal-test-2.ts
+// Night run 2026-12-05 (owner-approved 4000 calls): `npm run night -w @mood-mirror/engine` (see package.json).
+const TOTAL_BUDGET = Number(process.env.CG_BUDGET ?? 4000);
+const RESERVE_STEP4 = Number(process.env.CG_RESERVE_STEP4 ?? 250); // holders_chart calls in scripts/sinyal-test-2.ts
 const STEP3_BUDGET = TOTAL_BUDGET - RESERVE_STEP4;
 const TARGET = 20;
 const MIN_TARGET = 15;
-const TOKENS_WANTED = 10;
+const TOKENS_WANTED = Number(process.env.TOKENS_WANTED ?? 15); // 10 gave 233 candidates; more for the larger target
+const PROBE_WINDOWS = 2; // newest two 30-day windows
+const PROBE_MIN_DAYS = 14; // ≥ 300 trades within 14 days → far above the 3000-trade cap
+const fmtMin = (ms: number) => new Date(ms).toISOString().slice(0, 16); // same format as trades.ts → same cache keys
 const LAUNCH_AFTER = "2025-01-01";
 // "Still has liquidity" proxy: ≥ $500k 24h volume on CoinGecko. Memecoin = CoinGecko category "solana-meme-coins".
 // Launch date = first point of /coins/{id}/market_chart?days=max. The on-chain pool list was tried first and dropped:
@@ -32,7 +36,8 @@ const NOW = new Date();
 const FIRST_TRADE_BEFORE = addDays(NOW.toISOString().slice(0, 10), -183); // ≥ 6 months ago
 const DEDUP_MIN = 50, DEDUP_MAX = 500;
 const MAX_BOUGHT_TOKENS = 250; // cost guard: one daily-OHLCV call per bought token
-const WALLET_CALL_CAP = 230; // per-wallet network calls (trades + analysis)
+// Per-wallet network calls (trades + analysis). 230 cut 7Pyp's hourly prices (pump flags 0/0); 600 completes it.
+const WALLET_CALL_CAP = Number(process.env.WALLET_CALL_CAP ?? 600);
 const PREVIOUS = [ // human wallets from docs/research/SINYAL-TESTI.md, re-checked against the new rules
   "HKqeFUrjncNpoc9PmiMe8hXGewCd75T5NhKuLTdKsZPS", "Ait7nuyWJSxHF7c1WX2CQ7AHFa2nPFYYg84xL5nPhYtn",
   "1y3V1fZHhFLQ8xGXHNt9BNBuBSoto2NXS8YBdx3Uy9w", "FBEmfWhmVD5m7JnS6hP4YMNbwNuYu1EEyzRfMg8hbvz9",
@@ -102,10 +107,28 @@ async function pnlOk(address: string): Promise<string | null> {
   return null;
 }
 
-/** Cheap bot pre-check (1 call): the bot rule on the latest 300 trades. The full rule still runs on all trades later. */
-async function probeBot(address: string): Promise<string | null> {
-  const r = await cg.get(`/onchain/networks/solana/wallets/${address}/trades`, { per_page: 300 }, "trades");
-  const sample: Trade[] = (r.body?.data ?? []).map((d: any) => ({ id: d.id, ...d.attributes }));
+/**
+ * First wallet check (1 call), before pnl: the latest 300 trades. Rejects on trade count (300 trades within 14 days is
+ * a pace far above the 3000-trade cap), on token count (a full page touching < 3 tokens = market maker / single-token
+ * trader), and on the bot rule. The full rules still run on all trades later.
+ */
+async function probe(address: string): Promise<string | null> {
+  // Without from/to the endpoint returns only a short recent window (17 of 21 probes came back empty on 2026-12-05).
+  // So the probe asks for the first page of the two newest 30-day windows, with exactly the parameters
+  // fetchWalletTrades uses: if the wallet passes, the full fetch reuses these two responses from the cache.
+  const sample: Trade[] = [];
+  for (const [from, to] of windows().slice(0, PROBE_WINDOWS)) {
+    const r = await cg.get(`/onchain/networks/solana/wallets/${address}/trades`, { from: fmtMin(from), to: fmtMin(to), per_page: 300, cursor: undefined }, "trades", { max408: 2 });
+    if (!r.ok) return `probe HTTP ${r.status}`;
+    for (const d of r.body?.data ?? []) sample.push({ id: d.id, ...d.attributes });
+  }
+  if (sample.length >= 300) {
+    const ts = sample.map((t) => Date.parse(t.block_timestamp)).sort((a, b) => a - b);
+    const days = (ts[ts.length - 1] - ts[0]) / 86_400_000;
+    if (days < PROBE_MIN_DAYS) return `probe trades: 300 in ${days.toFixed(1)} days`;
+    const tokens = new Set(sample.flatMap((t: any) => [t.from_token_address, t.to_token_address]).filter((m) => m && !BASES.has(m)));
+    if (tokens.size < 3) return `probe tokens: ${tokens.size} in 300 trades`;
+  }
   const b = botSignal(sample);
   return b.isBot ? `bot on latest ${sample.length} trades (<60 s gaps ${b.subMinuteGaps}, ${(b.subMinuteShare * 100).toFixed(0)}%)` : null;
 }
@@ -205,7 +228,8 @@ try {
     if (analyzed >= TARGET) break;
     if (cg.calls > STEP3_BUDGET - 120) { say(`Stopping: step-3 budget nearly used (${cg.calls}/${STEP3_BUDGET})`); break; }
     if (c.source !== "previous sample") {
-      const why = (await pnlOk(c.address)) ?? (await probeBot(c.address));
+      // Cheapest first: probe (2 calls, reused by the full fetch) on trade count, token count and the bot rule; pnl only for survivors.
+      const why = (await probe(c.address)) ?? (await pnlOk(c.address));
       if (why) { prefilter.push({ address: c.address, reason: why }); continue; }
     }
     const w = await analyze(c, sentiment);

@@ -15,6 +15,7 @@
     "build-bases": "tsx scripts/build-bases.ts",
     "profile": "tsx scripts/profile.ts",
     "motor-test": "tsx scripts/motor-test.ts",
-    "sinyal-test": "tsx scripts/sinyal-test.ts"
+    "sinyal-test": "tsx scripts/sinyal-test.ts",
+    "night": "if pgrep -f 'src/server.ts' >/dev/null; then echo 'Stop the API server first (rate limit)'; exit 1; fi; export CG_CACHE_DIR=../../.cache CG_BUDGET=${CG_BUDGET:-4000}; tsx scripts/genis-kesif.ts && tsx scripts/aggregate.ts && tsx scripts/sinyal-test-2.ts"
   }
 }
