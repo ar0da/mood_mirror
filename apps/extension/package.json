@@ -4,5 +4,14 @@
   "private": true,
   "type": "module",
   "description": "Mood Mirror Chrome extension (Manifest V3). Read-only; never holds the CoinGecko key; see docs/plans/.",
-  "license": "MIT"
+  "license": "MIT",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "tsx --test test/*.test.ts",
+    "typecheck": "tsc -p ."
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.9",
+    "esbuild": "^0.28.2"
+  }
 }
