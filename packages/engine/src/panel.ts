@@ -106,3 +106,27 @@ export function decidePanel({ profile, profileStatus, ctx }: PanelInput): PanelP
   const interstitial = lines.some((l) => l.source === "you" && l.tone === "warn");
   return { mint: ctx.mint, status, lines, interstitial, attribution: "Data by CoinGecko API", disclaimer: "Not financial advice" };
 }
+
+export interface MiniProfile { label: string; line: string }
+
+/**
+ * Popup summary (M3c): a label and the strongest finding, in the panel's own words. Pump and new pool weigh the same
+ * (D8), so the label comes from whichever finding has the larger difference — not from `traderType`, which ignores a
+ * "worse" new-pool finding.
+ */
+export function miniProfile(p: Profile): MiniProfile {
+  if (p.isBot) return { label: "Bot-like activity", line: "This wallet trades like a bot; personal stats are not shown." };
+  const { pump, newPool } = p.stats;
+  const findings = [
+    { s: pump, subject: PUMP_SUBJECT, worse: "Pump chaser", better: "Momentum rider" },
+    { s: newPool, subject: POOL_SUBJECT, worse: "Early pool chaser", better: "Early pool hunter" },
+  ].filter((f) => f.s.verdict === "worse" || f.s.verdict === "better");
+  if (findings.length) {
+    const top = findings.reduce((a, b) => (Math.abs(b.s.diffPts ?? 0) > Math.abs(a.s.diffPts ?? 0) ? b : a));
+    return { label: top.s.verdict === "worse" ? top.worse : top.better, line: findingText(top.subject, top.s) };
+  }
+  if (pump.verdict === "insufficient" && newPool.verdict === "insufficient") {
+    return { label: "Not enough history yet", line: "A stat needs at least 5 buys in each group; this wallet has fewer." };
+  }
+  return { label: "No clear pattern", line: "No signal passed the significance check: these buys did about as well as your others." };
+}

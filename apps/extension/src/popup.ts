@@ -2,6 +2,8 @@
 // user paste another one, switch between the saved pasted and detected wallets, or clear them all.
 // The trader type, strongest stat and skip history come in M3c/M3d.
 import { isSolanaAddress, shortAddress } from "./lib/address.ts";
+import { miniProfile } from "@mood-mirror/engine/panel";
+import type { Profile } from "@mood-mirror/engine/pipeline";
 import { readDecisions } from "./lib/skips.ts";
 import { clearWallets, pasteWallet, switchTo, WALLET_KEYS, type WalletSource, type WalletState } from "./lib/wallet-store.ts";
 
@@ -55,9 +57,23 @@ async function show() {
   $("status").textContent = "";
   const rows = [switchRow(s, "pasted", "Pasted"), switchRow(s, "detected", "Detected")].filter((r) => r != null);
   $("switch").replaceChildren(...rows);
+  $("mini").replaceChildren();
   if (!wallet) return;
-  const r = await chrome.runtime.sendMessage({ type: "profile", wallet }).catch(() => null);
-  $("status").textContent = r === "ready" ? "· profile ready" : r === "building" ? "· building your profile (~30s)" : "· API unreachable";
+  const r = (await chrome.runtime.sendMessage({ type: "profile", wallet }).catch(() => null)) as
+    | { status: "ready"; profile: Profile } | { status: "building" } | null;
+  $("status").textContent = r?.status === "ready" ? "· profile ready" : r?.status === "building" ? "· building your profile (~30s)" : "· API unreachable";
+  if (r?.status === "building") setTimeout(() => void show(), 5_000);
+  if (r?.status !== "ready" || r.profile.wallet !== wallet) return;
+  const m = miniProfile(r.profile);
+  const label = document.createElement("div");
+  label.className = "label";
+  label.textContent = m.label;
+  const line = document.createElement("div");
+  line.textContent = m.line;
+  const meta = document.createElement("div");
+  meta.className = "muted";
+  meta.textContent = `${r.profile.buyCount} buys analyzed · Data by CoinGecko API`;
+  $("mini").replaceChildren(label, line, meta);
 }
 
 $("save").addEventListener("click", async () => {

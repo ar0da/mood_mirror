@@ -286,6 +286,7 @@ Old M3 (popup, store) and M4 (deploy) merged, deploy first; the extension parts 
 **Acceptance:** the popup works with no wallet (paste flow), a detected wallet, and a building profile.
 **Cut if late:** the trader-type label (show the strongest stat only).
 
+- **Done 2026-12-05, differs from Task 3.1:** the label comes from `miniProfile()` in `packages/engine/src/panel.ts`, not from `traderType`: pump and new pool weigh the same (D8), so the strongest finding (larger |difference|) of either signal picks the label, and a "worse" new-pool finding gets a new label, **"Early pool chaser"** (`traderTypeOf` ignores it). The stat line uses the panel's own wording.
 - Task 3.1 `src/popup.ts`: `GET /profile/:wallet` through the background, `TraderType` → label map (`pump_chaser: "Pump chaser"`, `momentum_rider: "Momentum rider"`, `new_pool_hunter: "Early pool hunter"`, `bot_like: "Bot-like activity"`, `not_enough_data: "Not enough history yet"`, `no_clear_pattern: "No clear pattern"`). Commit.
 
 ### M3d — Interstitial and skip recording, behind the setting (Dec 7)

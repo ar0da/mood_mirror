@@ -149,6 +149,16 @@ describe("ApiClient.warmProfile", () => {
   });
 });
 
+describe("ApiClient.profile (popup mini-profile)", () => {
+  const prof = { version: 1, wallet: W, isBot: false, stats: { pump: {}, newPool: {} } };
+  it("200 with a profile → ready + profile; 202 → building; anything else → null", async () => {
+    assert.deepEqual(await new ApiClient("http://api", { fetchImpl: fakeFetch([{ status: 200, body: prof }]).f }).profile(W), { status: "ready", profile: prof });
+    assert.deepEqual(await new ApiClient("http://api", { fetchImpl: fakeFetch([{ status: 202, body: { status: "building" } }]).f }).profile(W), { status: "building" });
+    assert.equal(await new ApiClient("http://api", { fetchImpl: fakeFetch([{ status: 200, body: { nope: 1 } }]).f }).profile(W), null);
+    assert.equal(await new ApiClient("http://api", { fetchImpl: fakeFetch([{ status: 400, body: {} }]).f }).profile(W), null);
+  });
+});
+
 describe("pollWhileBuilding", () => {
   beforeEach(() => mock.timers.enable({ apis: ["setTimeout", "Date"], now: 0 }));
   afterEach(() => mock.timers.reset());

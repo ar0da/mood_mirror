@@ -16,7 +16,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true; // async response
   }
   if (msg?.type === "profile" && isSolanaAddress(msg.wallet)) {
-    api.warmProfile(msg.wallet).then(sendResponse, () => sendResponse(null));
+    api.profile(msg.wallet).then(sendResponse, () => sendResponse(null)); // popup: status + profile for the mini-profile
     return true;
   }
   return false;

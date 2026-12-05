@@ -4,6 +4,7 @@
 // 30 s timeout (8 s otherwise), one retry after a timeout or a 502/503, and `onWaking` fires once if nothing has
 // answered after 1.5 s, so the panel can say "Waking up Mood Mirror…".
 import type { PanelPayload } from "@mood-mirror/engine/panel";
+import type { Profile } from "@mood-mirror/engine/pipeline";
 
 export interface ApiClientOptions {
   fetchImpl?: typeof fetch;
@@ -51,6 +52,14 @@ export class ApiClient {
     return a.status === 200 ? "ready" : a.status === 202 ? "building" : null;
   }
 
+  /** The finished profile for the popup's mini-profile, or "building", or null (API down / not a profile). */
+  async profile(wallet: string): Promise<{ status: "ready"; profile: Profile } | { status: "building" } | null> {
+    const a = await this.request(`/profile/${wallet}`);
+    if (!a) return null;
+    if (a.status === 202) return { status: "building" };
+    return a.status === 200 && isProfile(a.body) ? { status: "ready", profile: a.body } : null;
+  }
+
   private async request(path: string, onWaking?: () => void): Promise<Answer | null> {
     const cold = this.lastOkAt == null || Date.now() - this.lastOkAt > this.o.idleMs;
     const timeoutMs = cold ? this.o.coldTimeoutMs : this.o.warmTimeoutMs;
@@ -82,6 +91,12 @@ export class ApiClient {
       clearTimeout(t);
     }
   }
+}
+
+function isProfile(x: unknown): x is Profile {
+  const p = x as Profile | null;
+  return !!p && typeof p === "object" && p.version === 1 && typeof p.wallet === "string" && typeof p.isBot === "boolean"
+    && !!p.stats && typeof p.stats === "object" && !!p.stats.pump && !!p.stats.newPool;
 }
 
 function isPanelPayload(x: unknown): x is PanelPayload {
