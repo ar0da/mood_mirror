@@ -1,6 +1,7 @@
 // Content script (isolated world) on jup.ag: follows the buy token in the URL, asks the user to confirm a detected wallet,
 // and shows the passive panel. All API calls go through the background (D4). It never touches the swap itself; the
-// interstitial layer stays off until M5 knows the swap button (interstitial.ts).
+// interstitial layer stays off until M3d knows the swap button (interstitial.ts), and in any build with
+// MM_INTERSTITIAL off (the v0.1 store build, D9).
 import type { PanelPayload } from "@mood-mirror/engine/panel";
 import { isSolanaAddress, shortAddress } from "./lib/address.ts";
 import { pollWhileBuilding } from "./lib/api-client.ts";
@@ -13,7 +14,7 @@ import { confirmDetected, onWalletDetected, WALLET_KEYS, type WalletState } from
 
 interface Stored { wallet?: string; skips?: { mint: string; at: string }[] }
 
-const ui = new MirrorUi({ devPreview: MM_DEV });
+const ui = new MirrorUi({ devPreview: MM_DEV && MM_INTERSTITIAL });
 let wallet: string | null = null;
 let mint: string | null = null;
 let reqId = 0;
@@ -98,7 +99,8 @@ async function main() {
     void refresh();
   });
   installSwapGuard(document, {
-    selector: SWAP_BUTTON_SELECTOR,
+    // MM_INTERSTITIAL off (v0.1 store build, D9) → no selector → no click listener at all.
+    selector: MM_INTERSTITIAL ? SWAP_BUTTON_SELECTOR : null,
     getPayload: () => lastPayload,
     show: (p, d) => ui.showModal(p, d),
     onSkip: (p) => void recordSkip(p),

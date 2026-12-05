@@ -1,6 +1,6 @@
 // Minimal popup (M2): shows the active wallet and where it came from (pasted here or detected on jup.ag), lets the
 // user paste another one, switch between the saved pasted and detected wallets, or clear them all.
-// The trader type, strongest stat and skip history come in M3.
+// The trader type, strongest stat and skip history come in M3c/M3d.
 import { isSolanaAddress, shortAddress } from "./lib/address.ts";
 import { clearWallets, pasteWallet, switchTo, WALLET_KEYS, type WalletSource, type WalletState } from "./lib/wallet-store.ts";
 

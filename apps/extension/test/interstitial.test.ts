@@ -14,7 +14,7 @@ function click(btn: unknown) {
   };
 }
 
-describe("swap guard (interstitial skeleton, M5 wires the real selector)", () => {
+describe("swap guard (interstitial skeleton, M3d wires the real selector)", () => {
   it("no known selector → installs no listener at all", () => {
     const doc = { addEventListener: mock.fn(), removeEventListener: mock.fn() };
     installSwapGuard(doc, { selector: null, getPayload: () => payload(true), show: () => {} });

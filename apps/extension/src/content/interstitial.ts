@@ -1,10 +1,10 @@
-// "Are you sure?" layer — skeleton (M2). M5 sets SWAP_BUTTON_SELECTOR after finding stable attributes of jup.ag's swap
+// "Are you sure?" layer — skeleton (M2). M3d sets SWAP_BUTTON_SELECTOR after finding stable attributes of jup.ag's swap
 // button with a funded wallet (SPEC open risk). Until then no click listener is installed at all, and the passive panel
 // is the whole product. The layer never signs or changes anything: "Buy anyway" re-sends the user's own click once;
 // "Skip" just cancels it (SPEC decision 9).
 import type { PanelPayload } from "@mood-mirror/engine/panel";
 
-/** Unknown until M5. Must not use dynamic ids (`base-ui-_r_xx_`) or Tailwind classes. */
+/** Unknown until M3d. Must not use dynamic ids (`base-ui-_r_xx_`) or Tailwind classes. */
 export const SWAP_BUTTON_SELECTOR: string | null = null;
 
 export interface Decision { buy(): void; skip(): void }
