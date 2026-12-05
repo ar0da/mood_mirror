@@ -28,5 +28,5 @@ export function readDecisions(stored: unknown): DecisionRecord[] {
     const amountUsd = typeof o.amountUsd === "number" && Number.isFinite(o.amountUsd) ? o.amountUsd : null;
     out.push({ mint: o.mint, ts, decision, amountUsd });
   }
-  return out;
+  return out.sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts)); // newest first, whatever order M2 stored them in
 }

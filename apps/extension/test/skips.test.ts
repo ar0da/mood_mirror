@@ -24,4 +24,9 @@ describe("decision log (skip / buy anyway), kept on the device", () => {
     assert.deepEqual(readDecisions(stored), [rec(3, "buy_anyway"), { mint: MINT, ts: "2026-12-05T00:01:00.000Z", decision: "skip", amountUsd: null }]);
     assert.deepEqual(readDecisions(undefined), []);
   });
+
+  it("reads newest first even when M2 appended old skips oldest first", () => {
+    const stored = [rec(5), { mint: MINT, at: rec(1).ts }, { mint: MINT, at: rec(2).ts }];
+    assert.deepEqual(readDecisions(stored).map((r) => r.ts), [rec(5).ts, rec(2).ts, rec(1).ts]);
+  });
 });
