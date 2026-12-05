@@ -12,6 +12,9 @@ describe("parseJupRoute", () => {
   it("token page: mint from the path", () => {
     assert.deepEqual(parseJupRoute(`https://jup.ag/tokens/${BONK}`), { page: "token", buyMint: BONK, sellMint: null });
   });
+  it("swap page under /swap with the same query → same result", () => {
+    assert.deepEqual(parseJupRoute(`https://jup.ag/swap?sell=${SOL}&buy=${BONK}`), { page: "swap", buyMint: BONK, sellMint: SOL });
+  });
   it("swap without buy → null buy mint", () => {
     assert.deepEqual(parseJupRoute(`https://jup.ag/?sell=${SOL}`), { page: "swap", buyMint: null, sellMint: SOL });
   });

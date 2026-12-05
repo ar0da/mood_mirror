@@ -167,3 +167,19 @@ These implement SPEC decision 7. The thresholds below are not in the SPEC, so th
 - Everything the extension needs for v0.2 must already be in v0.1: the swap-button selector (needs a funded test wallet before the v0.1 submission), the swap guard, skip recording and the popup's skip list. Server-side work (for example the `/price-change` endpoint behind "skipping saved you $X") can still ship any time, because the API is not reviewed.
 - A stretch goal that changes the extension (M8 "Place a limit order lower") would need a third submission. It ships on the GitHub Release first; the store gets it only if review time allows.
 - `ALLOWED_ORIGINS` on Railway stays `chrome-extension://*` instead of the store ID plus one unpacked ID (the earlier M4 plan). An unpacked install from the GitHub Release gets a different ID on every machine, so a pinned list would break the fallback. CORS does not protect a public GET API anyway (curl ignores it); the per-IP rate limit does.
+
+## D10. Panel placement: fixed corner, opened as a badge where the card would cover the swap form (2026-12-05)
+
+**Decision (owner):** The panel sits in a fixed corner, bottom-left by default. "Move to other corner" switches it to bottom-right, and the user can minimize it to a one-line badge; both choices are kept in `chrome.storage.local` (`panelCorner`, `panelCollapsed`). The panel never reads jup.ag's DOM to find the swap form. It reads only the window width:
+
+- **Right corner, window narrower than 1360px:** the panel opens as the badge instead of the card.
+- **Left corner, window narrower than 1040px:** the panel opens as the badge.
+- **Window narrower than 1040px:** the badge moves to the left corner, whatever the stored corner, and stacks to at most 176px wide, so it fits in jup.ag's left sidebar column (about 192px).
+
+Clicking the badge still opens the card (the user asked for it); Minimize returns to the badge. The stored preference is not changed by these rules. A pending question ("Detected … — analyze?") or note always opens the card.
+
+**Why:**
+- Following the swap form in the DOM (the first proposal) ties the panel to jup.ag's markup; the token is also read only from the URL for the same reason. A wrong guess would put the panel in the wrong place without anyone noticing.
+- Measured on jup.ag on 2026-12-05 (swap page, sidebar open): at 1280px the form spans x≈480–990, so the 320px card in the left corner (x 16–336) is clear but the right corner (x 944–1264) covers the right side of the Buy field and the Swap button. At 1024px the form starts at x≈352 (left card clear by 16px). At 800px the form starts at x≈272 and reaches the right edge, and at 700px height the Swap button is near the bottom, so only the sidebar column is free. The thresholds were chosen from these measurements with a margin.
+
+**Revisit when:** jup.ag changes its layout (sidebar width, form width or position, or the width at which the sidebar collapses). Re-measure at 1440, 1280, 1024 and 800px, update `CARD_FITS` and `NARROW` in `apps/extension/src/content/ui.ts`, and update this entry. Below the width where jup.ag hides its sidebar, no free space is guaranteed; the user can still minimize or move the badge.
