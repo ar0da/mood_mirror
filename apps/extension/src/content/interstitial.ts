@@ -4,8 +4,12 @@
 // "Skip" just cancels it (SPEC decision 9).
 import type { PanelPayload } from "@mood-mirror/engine/panel";
 
-/** Unknown until M3d. Must not use dynamic ids (`base-ui-_r_xx_`) or Tailwind classes. */
-export const SWAP_BUTTON_SELECTOR: string | null = null;
+/**
+ * jup.ag's main form button, found with a funded wallet on 2026-12-05 (M3d): `<button type="submit"
+ * data-slot="asset-form-action">Swap</button>`. `data-slot` is the component's own label; dynamic ids
+ * (`base-ui-_r_xx_`) and Tailwind classes are never used. Disabled states ("Enter an amount") get no click.
+ */
+export const SWAP_BUTTON_SELECTOR: string | null = 'button[type="submit"][data-slot="asset-form-action"]';
 
 export interface Decision { buy(): void; skip(): void }
 export interface GuardDeps {
