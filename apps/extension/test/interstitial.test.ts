@@ -73,4 +73,17 @@ describe("swap guard (interstitial skeleton, M3d wires the real selector)", () =
     assert.equal(btn.click.mock.callCount(), 0);
     assert.equal(onSkip.mock.callCount(), 1);
   });
+
+  it("'Buy anyway' is reported once, before the click is re-sent", () => {
+    let decide: { buy(): void; skip(): void } | null = null;
+    const order: string[] = [];
+    const guard = createSwapGuard({
+      selector: "#swap", getPayload: () => payload(true), show: (_p, d) => { decide = d; },
+      onBuyAnyway: () => order.push("report"),
+    });
+    const btn = { click: mock.fn(() => order.push("click")) };
+    guard(click(btn));
+    decide!.buy();
+    assert.deepEqual(order, ["report", "click"]);
+  });
 });

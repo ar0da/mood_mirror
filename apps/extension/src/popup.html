@@ -14,6 +14,8 @@
     code { font-size: 12px; word-break: break-all; }
     .row { margin-top: 6px; }
     .row button { padding: 3px 8px; }
+    #decisions h2 { font-size: 13px; margin: 12px 0 4px; }
+    #decisions ul { margin: 0; padding-left: 16px; }
   </style>
 </head>
 <body>
@@ -23,6 +25,7 @@
   <input id="addr" placeholder="Paste a Solana wallet address" spellcheck="false" autocomplete="off" />
   <div><button id="save" class="primary">Analyze this address</button><button id="clear" title="Forget the pasted and detected wallets; jup.ag asks again">Clear</button></div>
   <div id="err"></div>
+  <div id="decisions"></div>
   <p class="muted">Only your public address and the token you look at are sent to the Mood Mirror API. Nothing is signed. Not financial advice.</p>
   <script src="popup.js"></script>
 </body>

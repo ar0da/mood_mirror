@@ -17,6 +17,7 @@ export interface GuardDeps {
   getPayload: () => PanelPayload | null;
   show: (p: PanelPayload, decide: Decision) => void;
   onSkip?: (p: PanelPayload) => void;
+  onBuyAnyway?: (p: PanelPayload) => void;
 }
 interface ClickLike {
   target: { closest?: (sel: string) => unknown } | null;
@@ -44,6 +45,7 @@ export function createSwapGuard(deps: GuardDeps): (ev: ClickLike) => void {
     ev.stopImmediatePropagation();
     deps.show(p, {
       buy: () => {
+        deps.onBuyAnyway?.(p);
         bypass = true;
         btn.click();
       },

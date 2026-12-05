@@ -2,6 +2,7 @@
 // user paste another one, switch between the saved pasted and detected wallets, or clear them all.
 // The trader type, strongest stat and skip history come in M3c/M3d.
 import { isSolanaAddress, shortAddress } from "./lib/address.ts";
+import { readDecisions } from "./lib/skips.ts";
 import { clearWallets, pasteWallet, switchTo, WALLET_KEYS, type WalletSource, type WalletState } from "./lib/wallet-store.ts";
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -26,7 +27,27 @@ function switchRow(s: WalletState, source: WalletSource, label: string): HTMLEle
   return row;
 }
 
+/** "Are you sure?" decisions, newest first (hidden while MM_INTERSTITIAL is off, as in the v0.1 store build). */
+async function showDecisions() {
+  const box = $("decisions");
+  if (!MM_INTERSTITIAL) { box.replaceChildren(); return; }
+  const { skips } = (await chrome.storage.local.get("skips")) as { skips?: unknown };
+  const list = readDecisions(skips);
+  const h = document.createElement("h2");
+  const nSkip = list.filter((r) => r.decision === "skip").length;
+  h.textContent = `Your "Are you sure?" decisions: ${nSkip} skipped, ${list.length - nSkip} bought anyway`;
+  const ul = document.createElement("ul");
+  for (const r of list.slice(0, 10)) {
+    const li = document.createElement("li");
+    li.className = "muted";
+    li.textContent = `${new Date(r.ts).toLocaleString()} · ${shortAddress(r.mint)} · ${r.decision === "skip" ? "skipped" : "bought anyway"}`;
+    ul.append(li);
+  }
+  box.replaceChildren(h, ...(list.length ? [ul] : []));
+}
+
 async function show() {
+  void showDecisions();
   const s = (await chrome.storage.local.get([...WALLET_KEYS])) as WalletState;
   const wallet = isSolanaAddress(s.wallet) ? s.wallet : null;
   $("current").textContent = wallet ? shortAddress(wallet) : "none";

@@ -36,9 +36,9 @@ The data is used for this single purpose only.
 
 **In your browser** (`chrome.storage.local`, never sent anywhere):
 - The pasted and the detected wallet addresses, which one is active, and the addresses you dismissed.
-- Your "Skip" decisions (token mint and time), when the "Are you sure?" feature is on.
+- Your "Skip" and "Buy anyway" decisions (token mint and time), when the "Are you sure?" feature is on.
 
-To delete the local data, use **Clear** in the popup or uninstall the extension. To have your server-side profile deleted before the 30 days are up, open an issue at <https://github.com/ar0da/mood_mirror/issues> with your wallet address. A wallet address is public data, so the issue reveals nothing new.
+**Clear** in the popup removes the wallet addresses; uninstalling the extension removes all local data. To have your server-side profile deleted before the 30 days are up, open an issue at <https://github.com/ar0da/mood_mirror/issues> with your wallet address. A wallet address is public data, so the issue reveals nothing new.
 
 ## Permissions and the page script
 

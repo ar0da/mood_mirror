@@ -10,9 +10,10 @@ import { installSwapGuard, SWAP_BUTTON_SELECTOR } from "./content/interstitial.t
 import { MirrorUi } from "./content/ui.ts";
 import { watchUrl } from "./content/url-watch.ts";
 import { listenWallet } from "./content/wallet-bridge.ts";
+import { addDecision, readDecisions, type DecisionRecord } from "./lib/skips.ts";
 import { confirmDetected, onWalletDetected, WALLET_KEYS, type WalletState } from "./lib/wallet-store.ts";
 
-interface Stored { wallet?: string; skips?: { mint: string; at: string }[] }
+interface Stored { wallet?: string }
 
 const ui = new MirrorUi({ devPreview: MM_DEV && MM_INTERSTITIAL });
 let wallet: string | null = null;
@@ -71,9 +72,10 @@ async function onDetected(address: string) {
   });
 }
 
-async function recordSkip(p: PanelPayload) {
-  const { skips = [] } = (await chrome.storage.local.get("skips")) as Stored;
-  await chrome.storage.local.set({ skips: [...skips, { mint: p.mint, at: new Date().toISOString() }] });
+async function recordDecision(p: PanelPayload, decision: DecisionRecord["decision"]) {
+  const { skips } = (await chrome.storage.local.get("skips")) as { skips?: unknown };
+  const r: DecisionRecord = { mint: p.mint, ts: new Date().toISOString(), decision, amountUsd: null };
+  await chrome.storage.local.set({ skips: addDecision(readDecisions(skips), r) });
 }
 
 async function main() {
@@ -103,7 +105,8 @@ async function main() {
     selector: MM_INTERSTITIAL ? SWAP_BUTTON_SELECTOR : null,
     getPayload: () => lastPayload,
     show: (p, d) => ui.showModal(p, d),
-    onSkip: (p) => void recordSkip(p),
+    onSkip: (p) => void recordDecision(p, "skip"),
+    onBuyAnyway: (p) => void recordDecision(p, "buy_anyway"),
   });
 }
 
