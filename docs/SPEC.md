@@ -14,12 +14,19 @@ A read-only Chrome extension that shows a Solana trader **their own history** ri
 ## Core decisions (tested, do not reopen without new data)
 1. **One product, one submission, Consumer Apps.** Extension first; profile website only if time remains.
 2. **"Mood" = the user's own behavior, not the market's.** Fear & Greed index is a context line only (it did not separate outcomes; no "extreme greed" days in the last 12 months).
-3. **Primary signal: pump chasing.** Hourly OHLCV, token up **>+20% in the 24h before the buy**. Measured vs the user's own baseline: −32 points median 30d return, q=0.025 (signal test, 5 wallets).
-4. **Secondary signal: new pool (<24h)** — personal only; direction differs per user (−44 vs +355 points). Show only if significant in the user's own data, with the user's own direction.
-5. **Dropped signals:** revenge trading, night trading, buy streaks, F&G zones — no separation after de-duplication (q 0.5–0.9).
+3. **Two personal signals of equal weight (updated 2026-12-05 after SINYAL-TESTI-2):**
+   - **Pump chasing:** hourly OHLCV, token up **>+20% in the 24h before the buy**.
+   - **New pool:** the pool is younger than 24h.
+
+   The panel shows a signal only when it applies to the selected token **and** the user's own data passes the display rule (D6: q < 0.10, n ≥ 5 in both groups, |diff| ≥ 10 points). If both apply, it shows both, in the user's own direction ("worse", or "this style has worked for you").
+   - Evidence, pooled: pump −28 points, new pool −36 points vs own median (q 0.001, 5 wallets).
+   - New pool was significant in the same direction in 4 of 5 wallets; pump in 1–2.
+   - Direction can differ per user: 1y3V pump −101 / new pool +355.
+4. **Every personal warning triggers the interstitial,** whichever signal it comes from. Aggregate (cold-start) lines never do.
+5. **Dropped signals (not shown in the panel):** revenge trading, night trading, buy streaks, F&G zones, and from SINYAL-TESTI-2 `token_greed`, `size_spike`, `fg_percentile` and `fg_change_7d`. `token_greed` adds nothing beyond pump. `size_spike` went the other way. The F&G variants showed no separation. F&G stays a context line only.
 6. **Personalization is the feature:** if the user's post-pump buys historically did fine, the panel does **not** warn (or says "this style has worked for you").
 7. **Statistics rules:** one buy per token per day (de-duplicated), compare to the user's own median, always show n, hide stats with n<5, Benjamini-Hochberg across tests.
-8. **Cold start:** if the user has n<5, show an aggregate stat clearly labeled "general Mood Mirror data".
+8. **Cold start:** if the user has n<5 for a signal that applies to the token, show the aggregate for that signal, labeled "General Mood Mirror data (N wallets)". It shows both groups' medians, wallet-weighted: median per wallet first, then the median across wallets, so that no single wallet dominates.
 9. **Never blocks, never signs, never touches the transaction.** Read-only, open source, minimum permissions — host permissions: only `https://jup.ag/*` (the `storage` API permission for local skip history does not widen this).
 10. **CoinGecko API key lives only on the backend.** Never in the extension or frontend (leaked key = disqualification).
 
@@ -27,7 +34,13 @@ A read-only Chrome extension that shows a Solana trader **their own history** ri
 ### A. Chrome extension (MVP, priority)
 - **Reads token:** swap page URL `https://jup.ag/?sell=<mint>&buy=<mint>` → `buy`; token page `https://jup.ag/tokens/<mint>` → path. jup.ag is a SPA: listen to URL changes (history API / navigation API, fallback polling). Fallback selector: `aria-label="Select token"` + `data-asset-variant="selector"` (sell first, buy second). Do not use dynamic ids (`base-ui-_r_xx_`) or Tailwind classes.
 - **Reads wallet:** tiny MAIN-world script → Wallet Standard (`wallet-standard:app-ready` register callback; first wallet with accounts), fallback `window.phantom.solana.publicKey`; fallback: paste address in popup. Ask the user to confirm: "Detected 4Xk…9a — analyze?". Only the public address is read.
-- **Panel (passive):** appears when a buy token is selected. Shows: token's 24h change (live), the user's personal pump stat (relative, with n), optional new-pool stat, F&G context line, "Data by CoinGecko API".
+- **Panel (passive):** appears when a buy token is selected. It shows:
+  - **Token line:** the 24h change (live), or "Pool opened Xh ago" for a pool younger than 24h.
+  - **Personal lines:** pump and/or new pool, as in decision 3. Each line shows both groups' median 30d returns with n.
+  - **Cold-start line:** when it applies (decision 8).
+  - **F&G context line** and **"Data by CoinGecko API".**
+
+  While the profile is being built, the panel shows the token line and "Building your profile (~30s)". The profile build starts as soon as a wallet is detected and confirmed.
 - **"Are you sure?" interstitial (layer on top):** capture the main swap button click, show panel first; "Buy anyway" lets the click through, "Skip" cancels. Swap button attributes still unknown (test wallet had no balance) — must be discovered with a funded wallet. Product must work without this layer.
 - **Popup:** detected/pasted address, mini profile (trader type + strongest stat), skip history.
 - **Skip tracking:** store skip / buy-anyway decisions locally; later compute "skipping saved you $X" from CoinGecko prices.

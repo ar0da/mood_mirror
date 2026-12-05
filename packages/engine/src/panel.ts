@@ -1,11 +1,10 @@
-// Panel decision rules: Profile + TokenContext → what the extension shows (SPEC "Panel", decisions 6–8; D6).
+// Panel decision rules: Profile + TokenContext → what the extension shows (SPEC "Panel", decisions 6–8; D6, D8).
 // Pure function, exact copy. Descriptive language only, never advice.
+import type { Aggregate } from "./aggregate.ts";
+import { AGGREGATE_NEW_POOL, AGGREGATE_PUMP } from "./aggregate-data.ts";
 import type { TokenContext } from "./context.ts";
 import type { SignalStat } from "./personal.ts";
 import type { Profile } from "./pipeline.ts";
-
-/** Pooled, de-duplicated pump_s_20 from docs/research/SINYAL-TESTI.md (5 wallets). Refreshed by the M7 aggregate report. */
-export const AGGREGATE_PUMP = { diffPts: -32, nYes: 50, nNo: 102, wallets: 5, q: 0.025, source: "docs/research/SINYAL-TESTI.md" } as const;
 
 export type Tone = "warn" | "ok" | "neutral";
 export interface PanelLine {
@@ -45,20 +44,48 @@ function findingText(subject: string, s: SignalStat): string {
   return s.verdict === "better" ? `${base} This style has worked for you.` : base;
 }
 
-function tokenLine(ctx: TokenContext): PanelLine {
-  if (ctx.change24h == null) return { kind: "token", tone: "neutral", text: "24h change unavailable" };
-  const x = Math.round(Math.abs(ctx.change24h) * 100);
-  return { kind: "token", tone: ctx.pumped ? "warn" : "neutral", text: `${ctx.change24h >= 0 ? "Up" : "Down"} ${x}% in the last 24h` };
+function tokenLines(ctx: TokenContext): PanelLine[] {
+  const out: PanelLine[] = [];
+  if (ctx.isNewPool === true && ctx.oldestPoolCreatedAt) {
+    const h = Math.floor((Date.parse(ctx.asOf) - Date.parse(ctx.oldestPoolCreatedAt)) / 3_600_000);
+    out.push({ kind: "token", tone: "warn", text: `Pool opened ${h < 1 ? "<1" : h}h ago` });
+  }
+  if (ctx.change24h != null) {
+    const x = Math.round(Math.abs(ctx.change24h) * 100);
+    out.push({ kind: "token", tone: ctx.pumped ? "warn" : "neutral", text: `${ctx.change24h >= 0 ? "Up" : "Down"} ${x}% in the last 24h` });
+  } else if (out.length === 0) {
+    out.push({ kind: "token", tone: "neutral", text: "24h change unavailable" });
+  }
+  return out;
+}
+
+function coldStartLine(agg: Aggregate, subject: string): PanelLine {
+  return {
+    kind: "cold_start", tone: "warn", source: "aggregate", n: agg.nYes,
+    text: `General Mood Mirror data (${agg.wallets} wallets): ${subject}, buys returned ${pctText(agg.medYes)} (median 30d). Other buys: ${pctText(agg.medNo)}.`,
+  };
+}
+
+/**
+ * Pump and new pool weigh the same (owner decision, D8). A signal is considered only when it applies to the token.
+ * Then: user's own finding passes the display rule (worse / better) → personal line; user lacks data → aggregate line;
+ * no_difference → nothing. Any personal warn line triggers the interstitial.
+ */
+function signalLine(applies: boolean, s: SignalStat, kind: "pump" | "new_pool", subject: string, agg: Aggregate, aggSubject: string): PanelLine | null {
+  if (!applies) return null;
+  if (s.verdict === "worse" || s.verdict === "better") {
+    return { kind, tone: s.verdict === "worse" ? "warn" : "ok", source: "you", n: s.nYes, text: findingText(subject, s) };
+  }
+  if (s.verdict === "insufficient" && agg.wallets > 0) return coldStartLine(agg, aggSubject);
+  return null;
 }
 
 export function decidePanel({ profile, profileStatus, ctx }: PanelInput): PanelPayload {
-  const lines: PanelLine[] = [tokenLine(ctx)];
-  const pumped = ctx.pumped === true;
+  const lines: PanelLine[] = tokenLines(ctx);
   let status: PanelPayload["status"] = profileStatus;
-  let interstitial = false;
 
   if (profileStatus === "building") {
-    lines.push({ kind: "status", tone: "neutral", text: "Analyzing your history… (first time takes up to a minute)" });
+    lines.push({ kind: "status", tone: "neutral", text: "Building your profile (~30s)" });
   } else if (profileStatus === "no_wallet" || !profile) {
     status = "no_wallet";
     lines.push({ kind: "status", tone: "neutral", text: "Connect a wallet or paste your address in the Mood Mirror popup." });
@@ -67,27 +94,15 @@ export function decidePanel({ profile, profileStatus, ctx }: PanelInput): PanelP
     lines.push({ kind: "status", tone: "neutral", text: "This wallet trades like a bot; personal stats are not shown." });
   } else {
     const { pump, newPool } = profile.stats;
-    if (pump.verdict === "insufficient") {
-      lines.push({
-        kind: "cold_start", tone: pumped ? "warn" : "neutral", source: "aggregate", n: AGGREGATE_PUMP.nYes,
-        text: `General Mood Mirror data (${AGGREGATE_PUMP.wallets} traders): after a >20% pump, buys had a lower median 30d return than the same traders' other buys (n=${AGGREGATE_PUMP.nYes}).`,
-      });
-    } else {
-      const tone: Tone = pump.verdict === "better" ? "ok" : pump.verdict === "worse" && pumped ? "warn" : "neutral";
-      lines.push({ kind: "pump", tone, source: "you", n: pump.nYes, text: findingText(PUMP_SUBJECT, pump) });
-    }
-    const poolFinding = ctx.isNewPool === true && (newPool.verdict === "worse" || newPool.verdict === "better");
-    if (poolFinding) {
-      lines.push({
-        kind: "new_pool", tone: newPool.verdict === "worse" ? "warn" : "ok", source: "you", n: newPool.nYes,
-        text: findingText(POOL_SUBJECT, newPool),
-      });
-    }
-    interstitial = pumped && (pump.verdict === "worse" || (poolFinding && newPool.verdict === "worse"));
+    const p = signalLine(ctx.pumped === true, pump, "pump", PUMP_SUBJECT, AGGREGATE_PUMP, "after a >20% pump");
+    const n = signalLine(ctx.isNewPool === true, newPool, "new_pool", POOL_SUBJECT, AGGREGATE_NEW_POOL, "in pools younger than 24h");
+    for (const l of [p, n]) if (l) lines.push(l);
   }
 
+  // F&G stays a context line only (D8): never a finding, never a trigger.
   if (ctx.fearGreed) {
     lines.push({ kind: "context", tone: "neutral", text: `Fear & Greed: ${ctx.fearGreed.value} (${ctx.fearGreed.label})` });
   }
+  const interstitial = lines.some((l) => l.source === "you" && l.tone === "warn");
   return { mint: ctx.mint, status, lines, interstitial, attribution: "Data by CoinGecko API", disclaimer: "Not financial advice" };
 }
