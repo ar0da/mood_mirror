@@ -1,0 +1,11 @@
+# Keep secrets, local data and build output out of the API image's build context.
+.env
+.env.*
+.git
+**/node_modules
+**/.data
+**/.cache
+**/dist
+**/release
+docs
+scripts
