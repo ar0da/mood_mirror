@@ -9,12 +9,12 @@ import { installSwapGuard, SWAP_BUTTON_SELECTOR } from "./content/interstitial.t
 import { MirrorUi } from "./content/ui.ts";
 import { watchUrl } from "./content/url-watch.ts";
 import { listenWallet } from "./content/wallet-bridge.ts";
+import { confirmDetected, onWalletDetected, WALLET_KEYS, type WalletState } from "./lib/wallet-store.ts";
 
-interface Stored { wallet?: string; dismissedWallets?: string[]; skips?: { mint: string; at: string }[] }
+interface Stored { wallet?: string; skips?: { mint: string; at: string }[] }
 
 const ui = new MirrorUi({ devPreview: MM_DEV });
 let wallet: string | null = null;
-let dismissed: string[] = [];
 let mint: string | null = null;
 let reqId = 0;
 let lastPayload: PanelPayload | null = null;
@@ -47,20 +47,23 @@ async function refresh() {
   }
 }
 
-function onDetected(address: string) {
-  if (address === wallet || dismissed.includes(address)) return;
+async function onDetected(address: string) {
+  // Read fresh: the popup may have pasted, switched or cleared since this page loaded.
+  const s = (await chrome.storage.local.get([...WALLET_KEYS])) as WalletState;
+  const action = onWalletDetected(s, address);
+  if (action.kind === "remember") { void chrome.storage.local.set(action.patch); return; }
+  if (action.kind === "none") return;
   ui.setConfirm({
     address,
     label: shortAddress(address),
     onYes: () => {
       ui.setConfirm(null);
       // The background warms the profile when the stored wallet changes (profile ready before a token is picked).
-      void chrome.storage.local.set({ wallet: address });
+      void chrome.storage.local.set(confirmDetected(address));
     },
     onOther: () => {
       ui.setConfirm(null);
-      dismissed = [...dismissed, address];
-      void chrome.storage.local.set({ dismissedWallets: dismissed });
+      void chrome.storage.local.set({ dismissedWallets: [...(s.dismissedWallets ?? []), address] });
       ui.setNote("Open the Mood Mirror popup (toolbar icon) to paste the address you want to analyze.");
       setTimeout(() => ui.setNote(null), 8000);
     },
@@ -73,9 +76,8 @@ async function recordSkip(p: PanelPayload) {
 }
 
 async function main() {
-  const s = (await chrome.storage.local.get(["wallet", "dismissedWallets"])) as Stored;
+  const s = (await chrome.storage.local.get("wallet")) as Stored;
   wallet = isSolanaAddress(s.wallet) ? s.wallet : null;
-  dismissed = s.dismissedWallets ?? [];
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "local" || !changes.wallet) return;
@@ -87,7 +89,7 @@ async function main() {
     if (msg?.type === "panel-state" && msg.state === "waking" && msg.mint === mint && !lastPayload) ui.setLoading("waking");
   });
 
-  listenWallet(onDetected);
+  listenWallet((a) => void onDetected(a));
   watchUrl((href) => {
     const next = parseJupRoute(href).buyMint;
     if (next === mint) return;

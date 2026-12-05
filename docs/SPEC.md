@@ -42,7 +42,7 @@ A read-only Chrome extension that shows a Solana trader **their own history** ri
 
   While the profile is being built, the panel shows the token line and "Building your profile (~30s)". The profile build starts as soon as a wallet is detected and confirmed.
 - **"Are you sure?" interstitial (layer on top):** capture the main swap button click, show panel first; "Buy anyway" lets the click through, "Skip" cancels. Swap button attributes still unknown (test wallet had no balance) — must be discovered with a funded wallet. Product must work without this layer.
-- **Popup:** detected/pasted address, mini profile (trader type + strongest stat), skip history.
+- **Popup:** detected/pasted address (both kept; switch between them; a pasted address is never overwritten by detection; Clear forgets both), mini profile (trader type + strongest stat), skip history.
 - **Skip tracking:** store skip / buy-anyway decisions locally; later compute "skipping saved you $X" from CoinGecko prices.
 
 ### B. Backend API
