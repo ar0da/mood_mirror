@@ -29,19 +29,20 @@ describe("miniProfile: popup label + strongest stat (pump and new pool weigh the
   it("pump worse → Pump chaser, with the panel's own wording", () => {
     const m = miniProfile(profile(stat("pump_s_20", "worse", -0.56, 0.45)));
     assert.equal(m.label, "Pump chaser");
-    assert.equal(m.line, "After a >20% pump, your buys returned −56% (median 30d, n=14). Your other buys: +45% (n=19).");
+    assert.equal(m.line, "When you bought after a pump like this, you were usually down 56% a month later. Your other buys: up 45%.");
+    assert.equal(m.basis, "Based on 14 of your trades");
   });
 
   it("new pool worse counts too (traderTypeOf ignores it) → Early pool chaser", () => {
     const m = miniProfile(profile(stat("pump_s_20", "no_difference"), stat("yeni_pool_24", "worse", -0.9, -0.1)));
     assert.equal(m.label, "Early pool chaser");
-    assert.match(m.line, /^In pools younger than 24h, your buys returned −90%/);
+    assert.match(m.line, /^Your buys in pools this new were usually down 90% a month later/);
   });
 
   it("both signals are findings → the one with the larger difference wins", () => {
     const m = miniProfile(profile(stat("pump_s_20", "worse", -0.3, 0.1), stat("yeni_pool_24", "better", 3.59, 0.05, 7, 25)));
     assert.equal(m.label, "Early pool hunter");
-    assert.match(m.line, /\+359%.*This style has worked for you\.$/);
+    assert.match(m.line, /up 359% a month later\. This style has worked for you\.$/);
   });
 
   it("pump better → Momentum rider", () => {
@@ -51,12 +52,12 @@ describe("miniProfile: popup label + strongest stat (pump and new pool weigh the
   it("both insufficient → Not enough history yet", () => {
     const m = miniProfile(profile(ins("pump_s_20")));
     assert.equal(m.label, "Not enough history yet");
-    assert.match(m.line, /at least 5 buys in each group/);
+    assert.match(m.line, /at least 5 of your buys/);
   });
 
   it("no finding but some data → No clear pattern", () => {
     const m = miniProfile(profile(stat("pump_s_20", "no_difference")));
     assert.equal(m.label, "No clear pattern");
-    assert.match(m.line, /No signal passed/);
+    assert.match(m.line, /No pattern stands out/);
   });
 });

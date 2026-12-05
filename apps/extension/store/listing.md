@@ -19,8 +19,8 @@ Mood Mirror shows you your own Solana trading history at the moment you are abou
 
 Pick a token on jup.ag and a small panel appears:
 • The token's last 24 hours: how much it moved, or how many hours ago its pool opened.
-• Your own record in the same situation. For example: "After a >20% pump, your buys returned −56% (median 30d, n=14). Your other buys: +45% (n=19)." If a style has worked for you, it says so.
-• A Fear & Greed context line.
+• Your own record in the same situation. For example: "This token is up 42% today. When you bought after a pump like this, you were usually down 56% a month later. Your other buys: up 45%." Every line says how many of your trades it is based on. If a style has worked for you, it says so.
+• The market mood (Fear & Greed), as context only.
 
 Your statistics come from your public onchain trades. A line is shown only when your own data passes a significance check (at least 5 buys in each group, a 10-point difference, false discovery rate under 10%). Without enough history of your own, the panel says so and shows general Mood Mirror data instead, clearly labeled.
 
@@ -42,7 +42,7 @@ Privacy policy: https://github.com/ar0da/mood_mirror/blob/main/docs/privacy.md
 **Screenshots** (1280×800 PNG, at least 1, up to 5; v0.1 shows only what v0.1 does, so no interstitial):
 1. jup.ag swap page with a pumped token; the panel shows the orange personal pump line (wallet 1y3V, for example token `Bn9oW3GVKQdgNJG5w5P53dbuZfUtAehwFAniZYry68T8` while it is up >20%).
 2. A token whose pool is younger than 24 h; the green line "This style has worked for you" (wallet 1y3V).
-3. The same kind of token with a wallet that has little history: the "General Mood Mirror data (5 wallets)" line.
+3. The same kind of token with a wallet that has little history: the "Not enough of your own trades yet. Across the 5 traders we analyzed…" line.
 4. The panel asking "Detected XXXX…YYYY — analyze?" after connecting a wallet.
 5. The popup: active wallet with "(pasted)", the "Detected: … [Use]" row and "profile ready".
 

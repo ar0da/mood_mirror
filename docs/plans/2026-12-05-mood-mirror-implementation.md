@@ -16,7 +16,7 @@
 - Extension permissions: `host_permissions: ["https://jup.ag/*"]` only (SPEC 9). API access via CORS (D4). Never signs, blocks or modifies a transaction.
 - The CoinGecko key exists only in the API's environment / the root `.env` (gitignored). Never in `apps/extension`, never in a commit. The pre-commit hook and `npm run check-secrets` must stay green.
 - Primary signal `pump_s_20`: token close 24 h before the buy → buy price change **> +20%** (strict), hourly OHLCV. Secondary `yeni_pool_24`: buy's pool younger than **24 h**, shown only when significant in the user's own data, in the user's own direction.
-- Statistics (SPEC 7, D6): one buy per token per UTC day (earliest); outcome `r30`; both groups **n ≥ 5** or hidden; BH across the user's tests; a finding (worse/better) needs **q < 0.10 AND n ≥ 5 in both groups AND |diff| ≥ 10 points**; always show n.
+- Statistics (SPEC 7, D6): one buy per token per UTC day (earliest); outcome `r30`; both groups **n ≥ 5** or hidden; BH across the user's tests; a finding (worse/better) needs **q < 0.10 AND n ≥ 5 in both groups AND |diff| ≥ 10 points**; sample size always shown in plain words (`basis`).
 - Cold start (SPEC 8): when the personal pump stat is hidden, show the aggregate, labeled **"General Mood Mirror data"**: −32 points, n = 50 / 102 buys, 5 wallets (D6).
 - Every surface that shows CoinGecko data shows **"Data by CoinGecko API"**.
 - Copy is descriptive, never advice: "did X points worse than your other buys (n=N)". The disclaimer "Not financial advice" is in the panel footer and the README.
@@ -215,6 +215,7 @@ The order follows the SPEC timeline. The stretch days come **after** E2E, README
 - **Warm the profile early.** As soon as a wallet is detected and confirmed (or pasted), the background calls `GET /profile/:wallet` once to start the build, before any token is selected. By the time the user picks a token, the profile should be ready.
 - **Status copy while building:** "Building your profile (~30s)". The token line (24h change) is still shown above it. This replaces the M1 copy "Analyzing your history… (first time takes up to a minute)" in `decidePanel`; change it at the start of M2, test-first.
 - **Panel copy (changed after M1):** findings show both groups' medians, e.g. "After a >20% pump, your buys returned −78% (median 30d, n=14). Your other buys: +23% (n=19)." The plan's T1.5 wording above is historical.
+- **Panel copy, consumer language (owner decision 2026-12-05, replaces the note above):** no "n=", "median", "30d" or "q" in the main text; "usually" and "a month later" instead. Each personal and aggregate line has `basis` ("Based on 14 of your trades" / "Based on 214 trades from 5 traders") and `details` (medians, both n, comparison group, q, period) for a "How is this calculated?" section. A token fact that a personal line already states is not repeated as its own line. Decision rules unchanged. Exact copy: SPEC "Panel".
 - **The main panel signal may change after `docs/research/SINYAL-TESTI-2.md`.** Start M2 only after the owner has reviewed it. (Reviewed: D8.)
 
 **How M2 was built (2026-12-05), where it differs from the tasks below:**

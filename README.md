@@ -2,7 +2,8 @@
 
 A read-only Chrome extension that shows a Solana trader **their own history** right before they swap on [jup.ag](https://jup.ag):
 
-> "Your buys into tokens that pumped >20% in the last 24h did 32 points worse than your other buys (n=15). Sure?"
+> "This token is up 42% today. When you bought after a pump like this, you were usually down 56% a month later. Your other buys: up 45%."
+> — Based on 14 of your trades
 
 Built for the CoinGecko × Superteam "Long Tail" hackathon, Consumer Apps track. Product decisions: [`docs/SPEC.md`](docs/SPEC.md).
 
