@@ -8,7 +8,7 @@
 
 **Tech Stack:** Node 24, TypeScript 7 via tsx, node:test, npm workspaces, Hono + @hono/node-server, node:sqlite, esbuild, Chrome MV3.
 
-**Spec:** [`docs/SPEC.md`](../SPEC.md). Technical decisions: [`docs/decisions.md`](../decisions.md) (D1–D7). Research: [`docs/research/`](../research/).
+**Spec:** [`docs/SPEC.md`](../SPEC.md). Technical decisions: [`docs/decisions.md`](../decisions.md) (D1–D9). Research: [`docs/research/`](../research/).
 
 ## Global Constraints
 
@@ -39,21 +39,22 @@
 
 The order follows the SPEC timeline. The stretch days come **after** E2E, README and video (owner decision, 2026-12-05; the SPEC timeline is updated to match).
 
+**Reordered 2026-12-05 (owner, D9):** the old M3 (popup + store submission) and M4 (deploy) are merged into one release milestone, deploy first. The extension parts of the old M5 (interstitial) and M6 (skip tracking) move into v0.1 behind the `MM_INTERSTITIAL` build setting, because v0.2 may only flip that setting. Milestones after M3 are renumbered.
+
 | Date | Milestone | Cuttable? |
 |---|---|---|
 | Dec 5 | **M1** Engine pipeline + API running locally | No |
-| Dec 6 | **M2** Extension MVP: route, wallet, passive panel | No |
-| Dec 7 | **M3** Popup + cold start; **submit unlisted to the Chrome Web Store** | Popup mini-profile can shrink |
-| Dec 8 | **M4** Deploy API with persistent cache; E2E on real jup.ag | No |
-| Dec 9 | **M5** "Are you sure?" interstitial | Yes, whole layer |
-| Dec 10 | **M6** Skip tracking + "skipping saved you $X" | "$X" part yes |
-| Dec 11 | **M7** E2E testing, demo wallets, aggregate report | No |
-| Dec 12 | **M8** README, screenshots, demo video v1 (submission-ready) | No |
-| Dec 13 | **M9** Stretch A: "Place a limit order lower" via jup.ag's own prefilled limit-order UI | Yes |
-| Dec 14 | **M10** Stretch B: signed skip records on a minimal profile website + share card; re-record video if a stretch landed | Yes |
-| Dec 15 | **M11** Final checks, submit | No |
+| Dec 5 | **M2** Extension MVP: route, wallet, passive panel (done ahead of Dec 6) | No |
+| Dec 6–8 | **M3** Release v0.1: (a) deploy + real wake test, (b) production build, (c) popup mini-profile, (d) interstitial + skip recording behind the setting (off), (e) **submit v0.1 unlisted by Dec 8** | (c) can shrink; (d) see M3 |
+| Dec 9 | **M4** "Skipping saved you $X" endpoint (server only) + E2E on real jup.ag with the production API | "$X" part yes |
+| Dec 10 | **M5** E2E testing, demo wallets, aggregate report | No |
+| Dec 11 at the latest | **M6** Release v0.2: interstitial setting on + small fixes | No |
+| Dec 12 | **M7** README, screenshots, demo video v1 (submission-ready) | No |
+| Dec 13 | **M8** Stretch A: "Place a limit order lower" via jup.ag's own prefilled limit-order UI | Yes |
+| Dec 14 | **M9** Stretch B: signed skip records on a minimal profile website + share card; re-record video if a stretch landed | Yes |
+| Dec 15 | **M10** Final checks, submit | No |
 
-**Gate rule:** a stretch milestone starts only if M1–M8 acceptance criteria are all green.
+**Gate rule:** a stretch milestone starts only if M1–M7 acceptance criteria are all green.
 
 ---
 
@@ -220,7 +221,7 @@ The order follows the SPEC timeline. The stretch days come **after** E2E, README
 - **Polling for a building profile moved from the background to the content script** (`pollWhileBuilding`, cancelled on route change). An MV3 service worker can be stopped between polls; the tab cannot.
 - **Profile warm-up:** the background calls `GET /profile/:wallet` whenever `chrome.storage.local.wallet` changes. A wallet confirmed in the panel and a wallet pasted in the popup take the same path.
 - **The DOM-selector fallback for the token was cut,** as the plan allowed. The token comes from the URL only.
-- **Interstitial skeleton (owner request, ahead of M5):** `content/interstitial.ts` holds the click guard (capture phase, "Buy anyway" re-sends one click, "Skip" records `{mint, at}` in `chrome.storage.local.skips`) and the modal. `SWAP_BUTTON_SELECTOR` is `null` until M5, so no click listener is installed. Dev builds (`MM_DEV`, the default unless `NODE_ENV=production`) show a "Preview 'Are you sure?' (dev)" button when `interstitial` is true.
+- **Interstitial skeleton (owner request, ahead of the old M5, now M3d):** `content/interstitial.ts` holds the click guard (capture phase, "Buy anyway" re-sends one click, "Skip" records `{mint, at}` in `chrome.storage.local.skips`) and the modal. `SWAP_BUTTON_SELECTOR` is `null` until M3d, so no click listener is installed. Dev builds (`MM_DEV`, the default unless `NODE_ENV=production`) show a "Preview 'Are you sure?' (dev)" button when `interstitial` is true.
 - **Pasted and detected wallets are kept apart (owner decision after the manual test).** In the manual test, a pasted address was overwritten: Phantom's connected wallet was detected on every page load, the panel asked again, and "Yes" replaced the pasted one. `src/lib/wallet-store.ts` now stores `pastedWallet`, `detectedWallet`, the active `wallet` and its `walletSource`. While a pasted wallet is active, a newly connected wallet is only remembered, without a question. The popup shows the active wallet with its source and a "Use" button for the other saved one. "Clear" (was "Forget") removes both addresses and the dismissed list, so jup.ag asks again.
 - **Smoke test on real jup.ag (headless Edge with the unpacked build, local API, wallet 1y3V):** exactly one panel; it follows `history.pushState` token changes. For a token up 83% in 24h, it shows the warn line "After a >20% pump, your buys returned −56% …". The dev preview opens the modal. No page exceptions.
 
@@ -257,65 +258,90 @@ The order follows the SPEC timeline. The stretch days come **after** E2E, README
 
 ---
 
-## M3 — Popup, cold start, Chrome Web Store submission (Dec 7)
+## M3 — Release v0.1 to the Chrome Web Store (Dec 6–8; submit by Dec 8 at the latest)
 
-**Scope:** the popup shows the detected or pasted address, the trader type with the strongest stat and the skip history (empty until M6). Cold start is already in `decidePanel` (T1.5): verify it end-to-end. Package the extension and submit it as **unlisted**.
-**Acceptance:** the popup works with no wallet (paste flow), a detected wallet, and a building profile. The store submission is sent (screenshot of "Pending review"). The privacy disclosure states that only the public wallet address and the token mint are sent, to our API.
-**Risks:** store review can take days or weeks (that is why we submit early); a listing needs icons, screenshots and a privacy policy URL (put the policy in the README "Trust and permissions" section, hosted on GitHub).
-**Cut if late:** the trader-type label (show the strongest stat only).
+Old M3 (popup, store) and M4 (deploy) merged, deploy first; the extension parts of the old M5 and M6 pulled in behind a build setting (D9). Steps in this order:
 
-- Task 3.1 `src/popup.ts`: address input (validated with the same base58 regex), `GET /profile/:wallet` through the background, `TraderType` → label map (`pump_chaser: "Pump chaser"`, `momentum_rider: "Momentum rider"`, `new_pool_hunter: "Early pool hunter"`, `bot_like: "Bot-like activity"`, `not_enough_data: "Not enough history yet"`, `no_clear_pattern: "No clear pattern"`). Commit.
-- Task 3.2 Packaging: `npm run zip -w apps/extension` builds with the production `MM_API_URL` and zips `dist/`. Store listing assets go in `apps/extension/store/`. Submit. Commit.
+### M3a — Deploy the API and test a real wake (Dec 6)
 
-## M4 — Deploy and E2E on real jup.ag (Dec 8)
-
-**Scope:** Railway free plan (D3). `apps/api/Dockerfile` (node:24-slim, `npm ci --workspaces`, `npm run start -w apps/api`); a 0.5 GB volume mounted at `/data`, `DATA_DIR=/data`; set `COINGECKO_API_KEY`, `ALLOWED_ORIGINS` (store ID + unpacked ID) and `CACHE_MAX_BYTES=367001600` in Railway variables; health check `/health`; app sleeping on.
+**Scope:** Railway free plan (D3). `apps/api/Dockerfile` (node:24-slim, `npm ci --workspaces`, `npm run start -w apps/api`); a 0.5 GB volume mounted at `/data`, `DATA_DIR=/data`; set `COINGECKO_API_KEY` (the owner enters it in Railway; it never passes through the repo or the agent) and `CACHE_MAX_BYTES=367001600` in Railway variables; `ALLOWED_ORIGINS` keeps its default `chrome-extension://*` (D9); health check `/health`; app sleeping on.
 **Acceptance:**
 - A cold `/profile` for a demo wallet completes on Railway; peak `memory.rssMb` in `/health` during the build stays under 400.
 - **Sleep and wake:** after the service sleeps, the cache and profiles are still there (the second build of the same wallet makes < 10 CoinGecko calls; `cache.profiles` unchanged).
 - **Interrupted build:** redeploy or restart in the middle of a build; after the restart the job resumes and finishes (`jobs.running` goes 1 → 0, the profile appears).
 - **Cold start measured:** 5 trials of service asleep → `curl -w '%{time_starttransfer}'` on `/health`; record the median and maximum wake time plus `boot.readyMs` in D3. The extension's "Waking up…" state is visible on a real wake.
-- The extension built with the production URL works on real jup.ag for 3 tokens; `npm run check-secrets` is green.
+- `npm run check-secrets` is green.
 
 **Risks:** wake-up too slow for a good first impression (mitigation: the waking state; during judging, keep the service warm or move to a paid plan, per D3 "Revisit"); free-plan limits differ from what we assumed (check the Railway dashboard on the day); the volume fills up (watch `db.sizeBytes`).
 **Cut if late:** nothing. Fallback if Railway's free plan does not work: Fly.io with a volume, or Render without a disk (cache lost on restart, acceptable for the demo).
 
-## M5 — "Are you sure?" interstitial (Dec 9) — cuttable
+### M3b — Production build (Dec 6)
 
-**Scope:** with a funded test wallet, find stable attributes of jup.ag's main swap button. Capture its click (capture phase) only when `payload.interstitial` is true. Show the panel as a modal with "Buy anyway" (re-dispatches the click once, with a bypass flag) and "Skip" (cancels and records the skip). Without a known selector, the layer stays off and the passive panel is unchanged.
-**Acceptance:** with a pumped token and a "worse" profile, clicking Swap shows the modal; "Buy anyway" opens the wallet signing prompt (we never sign); "Skip" leaves no transaction. With `interstitial: false` the click passes through untouched (verify that no listener intercepts it).
-**Risks:** the selector is unknown until tested with a funded wallet (SPEC open risk); a double-dispatched click.
-**Cut if late:** the whole layer. The product works without it (SPEC).
+**Scope:** `build.mjs`: a production build (`NODE_ENV=production`) fails unless `MM_API_URL` is set to an `https://` URL; a dev build keeps `http://localhost:8787`. New build setting `MM_INTERSTITIAL` (default: on in dev, **off** in production for v0.1). `npm run zip -w apps/extension` builds for production and writes `apps/extension/release/mood-mirror-<version>.zip`. No minification, no obfuscation (D9).
+**Acceptance:** the production zip contains the Railway URL and no `localhost`; it shows no Preview button and installs no swap guard; it works on real jup.ag for 3 tokens with the production API.
 
-## M6 — Skip tracking and "skipping saved you $X" (Dec 10)
+### M3c — Popup mini-profile (Dec 7)
 
-**Scope:** `src/lib/skips.ts`: `record({ mint, ts, decision: "skip" | "buy_anyway", amountUsd: number | null })` in `chrome.storage.local`, shown in the popup. API: `GET /price-change?mint=&since=<unix>` → `{ priceThen, priceNow, change }` (hourly OHLCV, cached). Popup: "Skipping saved you $X" = Σ over skips with a known amount of `amountUsd × −change` when the change is negative, shown with n.
-**Acceptance:** unit tests for the savings formula (a skip on a token that fell 40% with $50 → saved $20; a token that rose → counts as $0 saved and is shown honestly as "missed +Y%"); the popup lists skips.
+**Scope:** the popup shows the active wallet (pasted or detected, switchable, done in M2), the trader type with the strongest stat and the skip history (hidden while `MM_INTERSTITIAL` is off). Cold start is already in `decidePanel` (T1.5): verify it end-to-end.
+**Acceptance:** the popup works with no wallet (paste flow), a detected wallet, and a building profile.
+**Cut if late:** the trader-type label (show the strongest stat only).
+
+- Task 3.1 `src/popup.ts`: `GET /profile/:wallet` through the background, `TraderType` → label map (`pump_chaser: "Pump chaser"`, `momentum_rider: "Momentum rider"`, `new_pool_hunter: "Early pool hunter"`, `bot_like: "Bot-like activity"`, `not_enough_data: "Not enough history yet"`, `no_clear_pattern: "No clear pattern"`). Commit.
+
+### M3d — Interstitial and skip recording, behind the setting (Dec 7)
+
+v0.2 may only flip `MM_INTERSTITIAL` (D9), so all of this ships in v0.1, switched off.
+**Scope:**
+- With a funded test wallet, find stable attributes of jup.ag's main swap button (`SWAP_BUTTON_SELECTOR`). Capture its click (capture phase) only when `MM_INTERSTITIAL` is on and `payload.interstitial` is true. Show the panel as a modal with "Buy anyway" (re-dispatches the click once, with a bypass flag) and "Skip" (cancels and records the skip).
+- `src/lib/skips.ts`: `record({ mint, ts, decision: "skip" | "buy_anyway", amountUsd: number | null })` in `chrome.storage.local`. The popup lists skips and shows "Skipping saved you $X" from `GET /price-change` (endpoint in M4; the popup shows the list alone while the endpoint is missing).
+- Savings formula: Σ over skips with a known amount of `amountUsd × −change` when the change is negative, shown with n.
+**Acceptance:** with the setting on (dev build): a pumped token and a "worse" profile → clicking Swap shows the modal; "Buy anyway" opens the wallet signing prompt (we never sign); "Skip" leaves no transaction. With `interstitial: false`, or with the setting off, the click passes through untouched (verify that no listener is installed). Unit tests for the savings formula (a skip on a token that fell 40% with $50 → saved $20; a token that rose → $0 saved, shown honestly as "missed +Y%").
+**Risks:** the selector is unknown until tested with a funded wallet (SPEC open risk), and the funded wallet must be available before the v0.1 submission; a double-dispatched click.
+**Cut if late:** if the selector is not found by Dec 8, v0.1 still ships with the guard off; v0.2 then carries the selector too and is a bigger update.
+
+### M3e — Store package and submission (Dec 7–8)
+
+**Scope:** privacy policy page (`docs/privacy.md`, served by GitHub Pages or read on GitHub), store listing texts and assets in `apps/extension/store/` (short and long description, 128 px icon, 1280×800 screenshots), the production zip from M3b. The owner creates the developer account and pays the fee; the agent prepares the upload checklist (`apps/extension/store/SUBMIT.md`). The same zip goes on a GitHub Release `v0.1.0`; the README gets unpacked install steps.
+**Acceptance:** the submission is sent as **unlisted** (screenshot of "Pending review"). The privacy disclosure states that only the public wallet address and the token mint are sent, to our API (and from there to CoinGecko).
+**Risks:** review can take hours to a week (D9).
+
+## M4 — "Skipping saved you $X" endpoint and production E2E (Dec 9)
+
+**Scope:** API: `GET /price-change?mint=&since=<unix>` → `{ priceThen, priceNow, change }` (hourly OHLCV, cached). Server only: no store review needed. E2E of v0.1 (unpacked production build) on real jup.ag with the production API.
+**Acceptance:** endpoint tests; the dev build's popup shows "$X" for recorded skips.
 **Cut if late:** the "$X" computation (keep the skip list).
 
-## M7 — E2E, demo wallets, aggregate report (Dec 11)
+## M5 — E2E, demo wallets, aggregate report (Dec 10)
 
-**Scope:** a manual E2E checklist (`docs/e2e-checklist.md`) covering all five Review Focus items on real jup.ag. Pick 2 demo wallets: one with a significant "worse" pump stat, one with "better" (the SPEC demo idea). Rerun the aggregate with more human wallets (target ≥ 10, bots excluded) via `scripts/sinyal-test.ts`, write `docs/research/AGGREGATE-REPORT.md`, and update `AGGREGATE_PUMP` if the result is still significant (otherwise keep the old values and note why).
+**Scope:** a manual E2E checklist (`docs/e2e-checklist.md`) covering all five Review Focus items on real jup.ag. Pick 2 demo wallets: one with a significant "worse" pump stat, one with "better" (the SPEC demo idea). Rerun the aggregate with more human wallets (target ≥ 10, bots excluded) via `scripts/sinyal-test.ts`, write `docs/research/AGGREGATE-REPORT.md`, and update `AGGREGATE_PUMP` if the result is still significant (otherwise keep the old values and note why). New aggregate values are in the API, so they reach the store version without a new submission.
 **Acceptance:** checklist all pass; two demo wallets with opposite panels; the report is committed.
 **Risks:** few human wallets with enough data (SPEC open risk); survivorship bias stated in the report.
 
-## M8 — README, screenshots, demo video v1 (Dec 12)
+## M6 — Release v0.2 (Dec 11 at the latest)
+
+**Scope:** `MM_INTERSTITIAL` on in the production build, the version bumped to 0.2.0, and only small fixes found in M4–M5. No new permission, host or feature (D9). Same zip on a GitHub Release `v0.2.0`.
+**Acceptance:** the diff from v0.1.0 to v0.2.0 in `apps/extension` is the setting, the version and small fixes; the update is submitted.
+
+## M7 — README, screenshots, demo video v1 (Dec 12)
 
 **Scope:** fill every _TODO_ in `README.md` (setup, "How CoinGecko API is used", "How Solana is used", trust and permissions with the MAIN-world explanation, 2–4 screenshots/GIFs, live demo link, unpacked install steps). Record a demo video of 3 minutes or less whose climax is the real jup.ag page, a real pumped token and the panel appearing; show both demo wallets.
 **Acceptance:** a fresh clone and the README steps work on a clean machine profile; the video link is public; after this milestone the project is submittable as is.
 
-## M9 — Stretch A: "Place a limit order lower" (Dec 13) — only if M1–M8 are green
+## M8 — Stretch A: "Place a limit order lower" (Dec 13) — only if M1–M7 are green
+
+It changes the extension, so it would need a third store submission (D9): it ships on a GitHub Release first, and goes to the store only if review time allows.
+
 
 **Scope:** a "Place a limit order lower" button in the panel and the interstitial. It opens jup.ag's **own** limit-order UI in a new tab, prefilled with the token and a lower price; the user reviews and signs on jup.ag. The extension adds **no signing, no transaction building and no wallet call**. The read-only promise (SPEC 9) stays intact.
 **Steps:** first verify jup.ag's limit-order page URL format and any prefill parameters (token pair, price, amount) by hand in the browser. Record the findings in `docs/research/JUP-LIMIT-URL.md`. Then implement `function limitOrderUrl(mint: string, suggestedPrice: number | null): string` in `src/lib/limit-url.ts`, with tests on the verified formats. Suggested price: the token's close 24 h ago when `pumped` (the pre-pump level); otherwise no price.
 **Fallback:** if prefilling is not supported, open the limit-order page with the right token only.
 **Acceptance:** the button opens the correct page with the token selected (and the price filled, if supported); nothing is signed or sent by the extension.
 
-## M10 — Stretch B: signed skip records (Dec 14) — only if M1–M8 are green
+## M9 — Stretch B: signed skip records (Dec 14) — only if M1–M7 are green
 
-**Scope:** a minimal profile website (`apps/web`): paste or connect an address → profile, an OG share card and "Share on X". On the website, not in the extension, the user can batch-sign their skip records with their wallet (a message signature, no transaction). The extension stays read-only. If M9 or M10 landed, re-record the video.
+**Scope:** a minimal profile website (`apps/web`): paste or connect an address → profile, an OG share card and "Share on X". On the website, not in the extension, the user can batch-sign their skip records with their wallet (a message signature, no transaction). The extension stays read-only. If M8 or M9 landed, re-record the video.
 
-## M11 — Final checks and submission (Dec 15)
+## M10 — Final checks and submission (Dec 15)
 
 `npm test`, `npm run typecheck` and `npm run check-secrets` are green; the repo is public; `.env.example` is present; the README is complete; the video and demo links work in a private browser window; the Chrome Web Store status is noted in the README. Submit on the Superteam page before the evening (TR); the hard deadline is ≈ 23:59 UTC.
 
@@ -326,5 +352,5 @@ The order follows the SPEC timeline. The stretch days come **after** E2E, README
 - ~~**Q1. Significance threshold:**~~ Decided: q < 0.10 AND n ≥ 5 in both groups AND |diff| ≥ 10 points (D6).
 - ~~**Q2. Local storage:**~~ Decided: `chrome.storage.local` with the `"storage"` permission (D4); SPEC 9 wording clarified.
 - ~~**Q3. Host:**~~ Decided: Railway free plan (D3).
-- ~~**Q4. Stretch A:**~~ Decided: limit order through jup.ag's own prefilled UI (M9); signed skip records are Stretch B (M10).
+- ~~**Q4. Stretch A:**~~ Decided: limit order through jup.ag's own prefilled UI (M8); signed skip records are Stretch B (M9).
 - ~~**Q5. Timeline change:**~~ Approved; SPEC timeline updated.

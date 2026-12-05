@@ -26,7 +26,7 @@ Product decisions live in [SPEC.md](SPEC.md) and are not repeated here. This fil
 
 - **All state that matters is in SQLite on the volume:** CoinGecko responses, finished profiles, profile build jobs and the call counters. Memory holds only what a single build needs.
 - **Profile jobs are durable.** Table `profile_jobs(wallet PK, status queued|running|done|error, step, attempts, created_at, updated_at, error)`. On boot, every `running` row goes back to `queued` and the queue restarts. A restarted build replays its earlier CoinGecko calls from the response cache, so in practice it resumes where it stopped and makes no new calls for finished steps. After 3 failed attempts a job stays `error` and is retried only on the next request for that wallet.
-- **Cold start is measured, not guessed.** The server records `bootStartedAt` (first line of `server.ts`) and `readyAt` (after the DB is open, the stale jobs are requeued and the port is listening) and reports `boot.readyMs` in `/health`. M4 measures the full wake-up time as the client sees it (the service is asleep, then one request comes in: time to first byte), 5 trials, and records the median and maximum here.
+- **Cold start is measured, not guessed.** The server records `bootStartedAt` (first line of `server.ts`) and `readyAt` (after the DB is open, the stale jobs are requeued and the port is listening) and reports `boot.readyMs` in `/health`. M3a (was M4) measures the full wake-up time as the client sees it (the service is asleep, then one request comes in: time to first byte), 5 trials, and records the median and maximum here.
 - **Measured locally (2026-12-05, M1 code, MacBook, warm disk):** process spawn → first `/health` answer: median **83 ms**, max 99 ms over 5 trials; `boot.readyMs` ≈ 52 ms; idle RSS 86 MB. So the process itself starts fast. On Railway the wake-up is dominated by the platform resuming the container, which only M4 can measure.
 - **Measured build load:** a cold profile build (1y3V…Uy9w, empty cache) took 34 s and 92 CoinGecko calls, with RSS ≈ 100 MB; the DB grew to 0.7 MB for 92 cached responses (gzip). A restart in the middle of a build requeued the job, which finished with 28 steps replayed from the cache.
 - **The extension has a loading state for it.** A request that has not answered after 1.5 s shows "Waking up Mood Mirror…" in the panel. The first request after idle gets a 30 s timeout (8 s otherwise) and one retry. While a profile builds, the panel shows "Building your profile (~30s)" under the token line and polls.
@@ -71,7 +71,7 @@ Product decisions live in [SPEC.md](SPEC.md) and are not repeated here. This fil
 
 **Cost:** One instance only (fine for a hackathon demo). The first visitor after idle waits for the wake-up. A build can be interrupted by sleep; it then restarts from the cache. Losing the volume is not fatal: the cache is rebuilt from CoinGecko.
 
-**Revisit if:** the measured wake-up (M4) makes the demo feel broken, in which case keep the service warm during judging or move to a paid plan without sleep; the DB keeps hitting the size cap; RSS gets near 0.5 GB during a build; or traffic needs more than one instance (then Turso/libSQL behind the same `CacheStore` interface).
+**Revisit if:** the measured wake-up (M3a) makes the demo feel broken, in which case keep the service warm during judging or move to a paid plan without sleep; the DB keeps hitting the size cap; RSS gets near 0.5 GB during a build; or traffic needs more than one instance (then Turso/libSQL behind the same `CacheStore` interface).
 
 ## D4. The extension talks to the API through CORS, not an extra host permission (2026-12-05)
 
@@ -140,3 +140,24 @@ These implement SPEC decision 7. The thresholds below are not in the SPEC, so th
 **Why:** It is the conservative reading. A token that has traded for weeks gets a fresh pool now and then; that should not count as an early entry.
 
 **Revisit:** after M1, if the research definition (the pool of each historical buy) gives different results from this live definition on the demo wallets.
+
+## D9. Chrome Web Store: two small submissions, final permissions from the first (2026-12-05)
+
+**Decision (owner):**
+- **Order:** the API is deployed first (Railway, D3) and the real "Waking up…" state is tested on a sleeping service. Then the production build, then the store submission. The store build talks to the production API only.
+- **API URL is a build setting.** `MM_API_URL` is required for a production build (the build fails without it). A dev build keeps `http://localhost:8787`.
+- **v0.1, submitted unlisted by Dec 8 at the latest:** wallet detection, profile, passive panel and popup. The interstitial code and skip tracking are in v0.1 but switched off by one build setting, `MM_INTERSTITIAL` (off in v0.1).
+- **v0.2, submitted by Dec 11 at the latest:** only that setting turned on, plus small fixes. The update stays small so its review stays short.
+- **Permissions are final from v0.1:** `host_permissions: ["https://jup.ag/*"]` and the `storage` permission. No permission or host is added later. Raydium and pump.fun support are therefore out of the MVP.
+- **No obfuscation, no minification.** The store description links the public repo.
+- **Fallback:** every submitted version is also a zip on a GitHub Release, and the README has unpacked install steps.
+
+**Why:**
+- Review takes from hours to a week. Every update is reviewed again. A new developer account and a crypto theme can make it longer.
+- A new permission or host in an update triggers a stricter review and can disable the installed extension until the user accepts it.
+- Readable code and a public repo make the read-only claim checkable for reviewers and judges.
+
+**Consequences:**
+- Everything the extension needs for v0.2 must already be in v0.1: the swap-button selector (needs a funded test wallet before the v0.1 submission), the swap guard, skip recording and the popup's skip list. Server-side work (for example the `/price-change` endpoint behind "skipping saved you $X") can still ship any time, because the API is not reviewed.
+- A stretch goal that changes the extension (M8 "Place a limit order lower") would need a third submission. It ships on the GitHub Release first; the store gets it only if review time allows.
+- `ALLOWED_ORIGINS` on Railway stays `chrome-extension://*` instead of the store ID plus one unpacked ID (the earlier M4 plan). An unpacked install from the GitHub Release gets a different ID on every machine, so a pinned list would break the fallback. CORS does not protect a public GET API anyway (curl ignores it); the per-IP rate limit does.

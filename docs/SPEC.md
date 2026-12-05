@@ -41,7 +41,7 @@ A read-only Chrome extension that shows a Solana trader **their own history** ri
   - **F&G context line** and **"Data by CoinGecko API".**
 
   While the profile is being built, the panel shows the token line and "Building your profile (~30s)". The profile build starts as soon as a wallet is detected and confirmed.
-- **"Are you sure?" interstitial (layer on top):** capture the main swap button click, show panel first; "Buy anyway" lets the click through, "Skip" cancels. Swap button attributes still unknown (test wallet had no balance) — must be discovered with a funded wallet. Product must work without this layer.
+- **"Are you sure?" interstitial (layer on top):** capture the main swap button click, show panel first; "Buy anyway" lets the click through, "Skip" cancels. Swap button attributes still unknown (test wallet had no balance) — must be discovered with a funded wallet. Product must work without this layer. Ships in v0.1 switched off by a build setting and is turned on in v0.2 (D9).
 - **Popup:** detected/pasted address (both kept; switch between them; a pasted address is never overwritten by detection; Clear forgets both), mini profile (trader type + strongest stat), skip history.
 - **Skip tracking:** store skip / buy-anyway decisions locally; later compute "skipping saved you $X" from CoinGecko prices.
 
@@ -86,23 +86,23 @@ Two wallets, same pumped token, two different panels (one warns, one says "this 
 ## Open risks
 - Small validation sample (3 wallets with meaningful comparisons) → test more real human wallets; find 2 demo wallets.
 - Swap button selector unknown until tested with a funded wallet.
-- Chrome Web Store review may take days–weeks → submit unlisted early; provide unpacked build.
+- Chrome Web Store review may take days–weeks, and every update is reviewed again → submit v0.1 unlisted by Dec 8, keep v0.2 small (D9); provide a zip on a GitHub Release and unpacked install steps.
 - Survivorship bias: tokens that died on the bonding curve have no OHLCV → real effect likely worse than measured.
 - Must not read as financial advice: descriptive language, disclaimer.
 
 ## Timeline
 | Date | Milestone |
 |---|---|
-| Dec 5 | Repo, docs, plan; migrate engine; backend API (`/profile`, `/context`, `/panel`) running locally |
-| Dec 6 | Extension MVP: URL listener, wallet detection, passive panel calling the API |
-| Dec 7 | Popup + cold-start stat; **submit unlisted to Chrome Web Store** |
-| Dec 8 | Deploy API with persistent cache; end-to-end on real jup.ag |
-| Dec 9 | Swap-button interstitial (funded test wallet) |
-| Dec 10 | Skip tracking + "saved you $X" |
-| Dec 11 | E2E testing, demo wallets, aggregate "Mood Mirror report" |
+| Dec 5 | Repo, docs, plan; migrate engine; backend API (`/profile`, `/context`, `/panel`) running locally; extension MVP (URL listener, wallet detection, passive panel) |
+| Dec 6 | Deploy API on Railway; test "Waking up…" on a really sleeping service; production build (API URL as a build setting) |
+| Dec 7 | Popup mini-profile; swap-button selector (funded test wallet), swap guard and skip recording, all behind the interstitial setting (off); privacy policy and store listing |
+| Dec 8 at the latest | **Submit v0.1 unlisted to the Chrome Web Store** (wallet, profile, passive panel) |
+| Dec 9 | "Saved you $X" endpoint (server only); end-to-end on real jup.ag with the production API |
+| Dec 10 | E2E testing, demo wallets, aggregate "Mood Mirror report" |
+| Dec 11 at the latest | **Submit v0.2:** interstitial setting on + skip tracking, small fixes only |
 | Dec 12 | README, screenshots, demo video (submission-ready) |
 | Dec 13 | Stretch A: "place a limit order lower" — opens jup.ag's own limit-order UI prefilled; the user signs on jup.ag |
 | Dec 14 | Stretch B: signed skip records (on the profile website, with the share card); re-record video if a stretch landed |
 | Dec 15 | Final checks, submit |
 
-Stretch work starts only when everything through Dec 12 is done (order changed 2026-12-05: E2E, README and video before the stretch goals).
+Stretch work starts only when everything through Dec 12 is done (order changed 2026-12-05: E2E, README and video before the stretch goals). Store strategy (2026-12-05, D9): deploy before the store build; two small submissions; permissions final from v0.1; the store build talks to the production API only.
