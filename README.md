@@ -11,7 +11,13 @@ Built for the CoinGecko × Superteam "Long Tail" hackathon, Consumer Apps track.
 ## Demo
 
 - Demo video (≤3 min): _TODO_
-- Install: _TODO_ (Chrome Web Store unlisted link and/or unpacked build)
+- Install from the Chrome Web Store: _TODO_ (unlisted link, once the review passes)
+- Install without the store (same build as the store version, talks to the hosted API):
+  1. Download `mood-mirror-<version>.zip` from the latest [GitHub Release](https://github.com/ar0da/mood_mirror/releases).
+  2. Unzip it into a folder you keep (Chrome loads the extension from that folder every time).
+  3. Open `chrome://extensions`, turn on **Developer mode** (top right), click **Load unpacked** and pick the folder.
+  4. Open [jup.ag](https://jup.ag), connect your wallet and confirm "Detected … — analyze?", or paste an address in the Mood Mirror popup (toolbar icon).
+- Privacy policy: [`docs/privacy.md`](docs/privacy.md)
 
 ## Screenshots
 
