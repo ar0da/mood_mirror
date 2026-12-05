@@ -1,9 +1,10 @@
-// Draws the extension icons (icons/icon-{16,48,128}.png) with no image library: a mirror (light frame, blue glass
-// with a glare) on a dark rounded square. 4×4 supersampling for smooth edges. Run: node scripts/make-icons.mjs
+// Draws the extension icons (icons/icon-{16,48,128}.png) with no image library: a mirror (white rim, violet glass
+// with a glare) on a deep-navy rounded square, the panel's calm mood. 4×4 supersampling for smooth edges.
+// Run: node scripts/make-icons.mjs
 import { mkdirSync, writeFileSync } from "node:fs";
 import { crc32, deflateSync } from "node:zlib";
 
-const BG = [18, 21, 28], FRAME = [230, 232, 238], GLASS = [59, 110, 245], GLARE = [160, 190, 255];
+const BG = [16, 18, 34], FRAME = [245, 247, 255], GLASS = [139, 108, 240], GLARE = [226, 218, 255];
 
 /** Color at (x, y) in [0,1]², or null outside the rounded square. */
 function shade(x, y) {
