@@ -1,0 +1,106 @@
+// Content script (isolated world) on jup.ag: follows the buy token in the URL, asks the user to confirm a detected wallet,
+// and shows the passive panel. All API calls go through the background (D4). It never touches the swap itself; the
+// interstitial layer stays off until M5 knows the swap button (interstitial.ts).
+import type { PanelPayload } from "@mood-mirror/engine/panel";
+import { isSolanaAddress, shortAddress } from "./lib/address.ts";
+import { pollWhileBuilding } from "./lib/api-client.ts";
+import { parseJupRoute } from "./lib/route.ts";
+import { installSwapGuard, SWAP_BUTTON_SELECTOR } from "./content/interstitial.ts";
+import { MirrorUi } from "./content/ui.ts";
+import { watchUrl } from "./content/url-watch.ts";
+import { listenWallet } from "./content/wallet-bridge.ts";
+
+interface Stored { wallet?: string; dismissedWallets?: string[]; skips?: { mint: string; at: string }[] }
+
+const ui = new MirrorUi({ devPreview: MM_DEV });
+let wallet: string | null = null;
+let dismissed: string[] = [];
+let mint: string | null = null;
+let reqId = 0;
+let lastPayload: PanelPayload | null = null;
+let warned = false;
+
+async function askPanel(w: string | null, m: string): Promise<PanelPayload | null> {
+  try {
+    return (await chrome.runtime.sendMessage({ type: "panel", wallet: w, mint: m })) ?? null;
+  } catch (e) {
+    if (!warned) { console.warn("[Mood Mirror] background unavailable", e); warned = true; }
+    return null;
+  }
+}
+
+async function refresh() {
+  const my = ++reqId;
+  lastPayload = null;
+  if (!mint) { ui.setPayload(null); return; }
+  const m = mint, w = wallet;
+  const p = await askPanel(w, m);
+  if (my !== reqId) return; // the token or the wallet changed meanwhile
+  lastPayload = p;
+  ui.setPayload(p); // null (API down) hides the panel quietly
+  if (p?.status === "building") {
+    await pollWhileBuilding(() => askPanel(w, m), (np) => {
+      if (my !== reqId) return;
+      lastPayload = np;
+      ui.setPayload(np);
+    }, { isCancelled: () => my !== reqId });
+  }
+}
+
+function onDetected(address: string) {
+  if (address === wallet || dismissed.includes(address)) return;
+  ui.setConfirm({
+    address,
+    label: shortAddress(address),
+    onYes: () => {
+      ui.setConfirm(null);
+      // The background warms the profile when the stored wallet changes (profile ready before a token is picked).
+      void chrome.storage.local.set({ wallet: address });
+    },
+    onOther: () => {
+      ui.setConfirm(null);
+      dismissed = [...dismissed, address];
+      void chrome.storage.local.set({ dismissedWallets: dismissed });
+      ui.setNote("Open the Mood Mirror popup (toolbar icon) to paste the address you want to analyze.");
+      setTimeout(() => ui.setNote(null), 8000);
+    },
+  });
+}
+
+async function recordSkip(p: PanelPayload) {
+  const { skips = [] } = (await chrome.storage.local.get("skips")) as Stored;
+  await chrome.storage.local.set({ skips: [...skips, { mint: p.mint, at: new Date().toISOString() }] });
+}
+
+async function main() {
+  const s = (await chrome.storage.local.get(["wallet", "dismissedWallets"])) as Stored;
+  wallet = isSolanaAddress(s.wallet) ? s.wallet : null;
+  dismissed = s.dismissedWallets ?? [];
+
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== "local" || !changes.wallet) return;
+    const nw = changes.wallet.newValue;
+    wallet = isSolanaAddress(nw) ? nw : null;
+    void refresh();
+  });
+  chrome.runtime.onMessage.addListener((msg) => {
+    if (msg?.type === "panel-state" && msg.state === "waking" && msg.mint === mint && !lastPayload) ui.setLoading("waking");
+  });
+
+  listenWallet(onDetected);
+  watchUrl((href) => {
+    const next = parseJupRoute(href).buyMint;
+    if (next === mint) return;
+    mint = next;
+    ui.setPayload(null, { reopen: true });
+    void refresh();
+  });
+  installSwapGuard(document, {
+    selector: SWAP_BUTTON_SELECTOR,
+    getPayload: () => lastPayload,
+    show: (p, d) => ui.showModal(p, d),
+    onSkip: (p) => void recordSkip(p),
+  });
+}
+
+void main();

@@ -214,7 +214,14 @@ The order follows the SPEC timeline. The stretch days come **after** E2E, README
 - **Warm the profile early.** As soon as a wallet is detected and confirmed (or pasted), the background calls `GET /profile/:wallet` once to start the build, before any token is selected. By the time the user picks a token, the profile should be ready.
 - **Status copy while building:** "Building your profile (~30s)". The token line (24h change) is still shown above it. This replaces the M1 copy "Analyzing your history… (first time takes up to a minute)" in `decidePanel`; change it at the start of M2, test-first.
 - **Panel copy (changed after M1):** findings show both groups' medians, e.g. "After a >20% pump, your buys returned −78% (median 30d, n=14). Your other buys: +23% (n=19)." The plan's T1.5 wording above is historical.
-- **The main panel signal may change after `docs/research/SINYAL-TESTI-2.md`.** Start M2 only after the owner has reviewed it.
+- **The main panel signal may change after `docs/research/SINYAL-TESTI-2.md`.** Start M2 only after the owner has reviewed it. (Reviewed: D8.)
+
+**How M2 was built (2026-12-05), where it differs from the tasks below:**
+- **Polling for a building profile moved from the background to the content script** (`pollWhileBuilding`, cancelled on route change). An MV3 service worker can be stopped between polls; the tab cannot.
+- **Profile warm-up:** the background calls `GET /profile/:wallet` whenever `chrome.storage.local.wallet` changes. A wallet confirmed in the panel and a wallet pasted in the popup take the same path.
+- **The DOM-selector fallback for the token was cut,** as the plan allowed. The token comes from the URL only.
+- **Interstitial skeleton (owner request, ahead of M5):** `content/interstitial.ts` holds the click guard (capture phase, "Buy anyway" re-sends one click, "Skip" records `{mint, at}` in `chrome.storage.local.skips`) and the modal. `SWAP_BUTTON_SELECTOR` is `null` until M5, so no click listener is installed. Dev builds (`MM_DEV`, the default unless `NODE_ENV=production`) show a "Preview 'Are you sure?' (dev)" button when `interstitial` is true.
+- **Smoke test on real jup.ag (headless Edge with the unpacked build, local API, wallet 1y3V):** exactly one panel; it follows `history.pushState` token changes. For a token up 83% in 24h, it shows the warn line "After a >20% pump, your buys returned −56% …". The dev preview opens the modal. No page exceptions.
 
 ### Task 2.1: Scaffold and build
 **Files:** `apps/extension/{manifest.json,build.mjs,tsconfig.json,package.json}`, `src/{background.ts,content.ts,wallet-main.ts,popup.ts,popup.html}`.

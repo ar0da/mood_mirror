@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Mood Mirror</title>
+  <style>
+    body { width: 320px; margin: 0; padding: 14px; background: #12151c; color: #e6e8ee; font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    h1 { font-size: 15px; margin: 0 0 10px; }
+    .muted { color: #8b93a3; font-size: 12px; }
+    input { width: 100%; box-sizing: border-box; margin: 6px 0; padding: 7px 8px; border-radius: 8px; border: 1px solid #2a2f3a; background: #1b1f28; color: #e6e8ee; font: 12px ui-monospace, monospace; }
+    button { cursor: pointer; padding: 6px 10px; border-radius: 8px; border: 0; background: #2a2f3a; color: #e6e8ee; font-size: 12px; margin-right: 6px; }
+    button.primary { background: #3b6ef5; }
+    #err { color: #f0a33a; min-height: 1em; font-size: 12px; }
+    code { font-size: 12px; word-break: break-all; }
+  </style>
+</head>
+<body>
+  <h1>Mood Mirror</h1>
+  <div>Wallet: <code id="current">none</code> <span id="status" class="muted"></span></div>
+  <input id="addr" placeholder="Paste a Solana wallet address" spellcheck="false" autocomplete="off" />
+  <div><button id="save" class="primary">Analyze this address</button><button id="clear">Forget</button></div>
+  <div id="err"></div>
+  <p class="muted">Only your public address and the token you look at are sent to the Mood Mirror API. Nothing is signed. Not financial advice.</p>
+  <script src="popup.js"></script>
+</body>
+</html>
