@@ -3,7 +3,7 @@
 // Rules: passes the bot rule, first trade ≥ 6 months ago, 50–500 de-duplicated (token+day) buys. Target 15–20 wallets.
 // Writes genis-result.json (gitignored) for scripts/sinyal-test-2.ts. Usage (from packages/engine):
 //   CG_CACHE_DIR=../../.cache npx tsx scripts/genis-kesif.ts
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { BudgetExceeded, CgClient } from "../src/cg.ts";
 import { BASES, classify } from "../src/classify.ts";
 import { hourStore, priceHoursBefore, volumeRatioBefore } from "../src/hourly.ts";
@@ -26,6 +26,15 @@ const STEP3_BUDGET = TOTAL_BUDGET - RESERVE_STEP4;
 const TARGET = Number(process.env.TARGET ?? 20);
 const MIN_TARGET = 15;
 const STOP_AT = process.env.STOP_AT ? Date.parse(process.env.STOP_AT) : Infinity;
+// Candidate source (2026-12-06 source test): "top_traders" (default), "token_trades" (recent traders of the same
+// memecoins: ordinary buyers, not only the top) or "sol_usdc_trades" (recent traders in real SOL/USDC pools).
+// The two trade sources skip the previous sample and every wallet already in EXCLUDE_FILE, then take MAX_CANDIDATES
+// at random (seeded). RESULT_FILE keeps each source's results apart from genis-result.json.
+const SOURCE = process.env.CANDIDATE_SOURCE ?? "top_traders";
+const RESULT_FILE = process.env.RESULT_FILE ?? "genis-result.json";
+const EXCLUDE_FILE = process.env.EXCLUDE_FILE ?? "genis-result.json";
+const MAX_CANDIDATES = Number(process.env.MAX_CANDIDATES ?? Infinity);
+const SOL_MINT = "So11111111111111111111111111111111111111112";
 const TOKENS_WANTED = Number(process.env.TOKENS_WANTED ?? 15); // 10 gave 233 candidates; more for the larger target
 const PROBE_WINDOWS = 2; // newest two 30-day windows
 const PROBE_MIN_DAYS = 14; // ≥ 300 trades within 14 days → far above the 3000-trade cap
@@ -216,23 +225,70 @@ async function analyze(c: Candidate, sentiment: Awaited<ReturnType<typeof loadSe
   }
 }
 
+/**
+ * Recent traders from the last ~300 trades of each source. A wallet seen 10+ times in one snapshot is skipped
+ * (bot/MEV sign). The real SOL/USDC pools are picked by name: the top "SOL pools" by reserve are mostly spam
+ * (e.g. MONERO / SOL with a $1.8B reserve and 8 buyers a day).
+ */
+async function tradeCandidates(source: string): Promise<Candidate[]> {
+  const snapshots: { label: string; path: string }[] = [];
+  if (source === "token_trades") {
+    for (const t of tokens) snapshots.push({ label: `${t.symbol} trades`, path: `/onchain/networks/solana/tokens/${t.mint}/trades` });
+  } else if (source === "sol_usdc_trades") {
+    const r = await cg.get(`/onchain/networks/solana/tokens/${SOL_MINT}/pools`, {}, "discovery");
+    for (const p of (r.body?.data ?? []) as any[]) {
+      if (p.attributes?.name === "SOL / USDC") {
+        snapshots.push({ label: `SOL/USDC ${p.relationships?.dex?.data?.id ?? "?"}`, path: `/onchain/networks/solana/pools/${p.attributes.address}/trades` });
+      }
+    }
+  } else throw new Error(`unknown CANDIDATE_SOURCE ${source}`);
+
+  const excluded = new Set<string>(PREVIOUS);
+  try {
+    const prev = JSON.parse(readFileSync(EXCLUDE_FILE, "utf8"));
+    for (const w of prev.wallets ?? []) excluded.add(w.address);
+    for (const p of prev.prefilter ?? []) excluded.add(p.address);
+  } catch { /* no earlier run */ }
+
+  const seen = new Map<string, string>();
+  for (const s of snapshots) {
+    const r = await cg.get(s.path, {}, "discovery");
+    const counts = new Map<string, number>();
+    for (const d of (r.body?.data ?? []) as any[]) {
+      const a = d.attributes?.tx_from_address;
+      if (a) counts.set(a, (counts.get(a) ?? 0) + 1);
+    }
+    for (const [a, n] of counts) if (n < 10 && !excluded.has(a) && !seen.has(a)) seen.set(a, s.label);
+    say(`  ${s.label}: ${counts.size} wallets in the snapshot`);
+  }
+  const hash = (a: string) => [...a].reduce((h, ch) => (Math.imul(h, 31) + ch.charCodeAt(0)) | 0, 11);
+  return [...seen].sort((x, y) => hash(x[0]) - hash(y[0])).slice(0, MAX_CANDIDATES)
+    .map(([address, label]) => ({ address, source: label }));
+}
+
 // ------------------------------------------------------------------ main
 const t0 = Date.now();
 const tokens = await pickTokens();
 say(`Tokens (${tokens.length}): ${tokens.map((t) => `${t.symbol} ${short(t.mint)} (launched ${t.launched}, 24h vol $${(t.volume24h / 1e6).toFixed(1)}M)`).join("; ")}`);
-const perToken: string[][] = [];
-for (const t of tokens) perToken.push(await topTraders(t.mint));
-const candidates: Candidate[] = PREVIOUS.map((a) => ({ address: a, source: "previous sample" }));
-for (let i = 0; i < 50; i++) for (let j = 0; j < perToken.length; j++) {
-  const a = perToken[j][i];
-  if (a && !candidates.some((c) => c.address === a)) candidates.push({ address: a, source: `${tokens[j].symbol} top_traders` });
+let candidates: Candidate[] = [];
+if (SOURCE === "top_traders") {
+  const perToken: string[][] = [];
+  for (const t of tokens) perToken.push(await topTraders(t.mint));
+  candidates = PREVIOUS.map((a) => ({ address: a, source: "previous sample" }));
+  for (let i = 0; i < 50; i++) for (let j = 0; j < perToken.length; j++) {
+    const a = perToken[j][i];
+    if (a && !candidates.some((c) => c.address === a)) candidates.push({ address: a, source: `${tokens[j].symbol} top_traders` });
+  }
+  say(`Candidates: ${candidates.length} (${PREVIOUS.length} previous + top_traders); discovery calls so far ${cg.calls}`);
+} else {
+  candidates = await tradeCandidates(SOURCE);
+  say(`Candidates (${SOURCE}): ${candidates.length} after exclusions and sampling; discovery calls so far ${cg.calls}`);
 }
-say(`Candidates: ${candidates.length} (${PREVIOUS.length} previous + top_traders); discovery calls so far ${cg.calls}`);
 
 const sentiment = await loadSentiment(cg);
 const out: WalletOut[] = [];
 const prefilter: { address: string; reason: string }[] = [];
-const writeResult = () => writeFileSync("genis-result.json", JSON.stringify({
+const writeResult = () => writeFileSync(RESULT_FILE, JSON.stringify({
   ranAt: NOW.toISOString(), rules: { FIRST_TRADE_BEFORE, DEDUP_MIN, DEDUP_MAX, MAX_BOUGHT_TOKENS, WALLET_CALL_CAP, LAUNCH_AFTER, MIN_VOLUME_USD, MEME_CATEGORY },
   tokens, candidates: candidates.length, prefilter, wallets: out, networkCalls: cg.calls, cacheHits: cg.cacheHits, usage: cg.usage, log,
   signals: SIGNALS.map((s) => s.key), hourlySeries: hourStore.size,

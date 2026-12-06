@@ -14,6 +14,21 @@ Owner-approved larger run (budget raised from 4000 to 20,000 calls, no wallet ca
 - **Cold-start aggregate refreshed** (`src/aggregate-data.ts`, wallet-weighted, 27 wallets per signal): pump −62% vs −35%; new pool −93% vs −50%.
 - **Limits.** Candidates are top traders of popular memecoins, likely more active and more successful than ordinary buyers. `holders_chart` was capped at 250 calls (`HOLDERS_CAP`), so 333 of 337 tokens had no holder growth; this only affects `token_greed`. Next: sample ordinary buyers from pool trades (memecoin pools and SOL/USDC pools) and compare.
 
+## Source test 2026-12-06: where do usable wallets come from?
+
+Owner question: are `top_traders` too biased, and do ordinary memecoin buyers or SOL traders work better? 100 random candidates per source, none seen before (previous sample and every wallet of the night run excluded), same rules and pipeline (`genis-kesif.ts` with `CANDIDATE_SOURCE`, compared by `scripts/kaynak-karsilastir.ts`). Network calls: 2,040 (1,402 + 638).
+
+| Source | Candidates | Passed | Passed per 100 | Calls per passed wallet |
+|---|---|---|---|---|
+| `top_traders` of 17 memecoins (night run) | 452 | 30 | 6.6 | 289 |
+| Recent traders of the same memecoins (last ~300 trades per token) | 100 | 5 | 5.0 | 280 |
+| Recent traders of the 5 real SOL/USDC pools | 100 | **0** | 0 | — |
+
+- **SOL/USDC traders are not usable.** 59 of 100 make ≥ 300 trades in 14 days (bots, MEV or market makers), 11 are younger than 6 months, 12 trade too few tokens. None passed. The biggest "SOL pools" by reserve are spam (MONERO / SOL, $1.8B reserve, 8 buyers a day); only pools named "SOL / USDC" were used.
+- **Ordinary memecoin buyers yield about the same as top traders** (5 vs 6.6 per 100, same cost per wallet). Half of them are also hyperactive (50 of 100).
+- **Their results point the same way**, on only 5 wallets: new pool worse in 3, no difference 1, insufficient 1; pump no difference 4, insufficient 1. Wallet-weighted new pool −95% vs −59%. Too few wallets to say more; no sign that top traders distort the direction.
+- **Scale:** recent trades are a renewable source (about 1,200 new wallets per snapshot of 15 tokens, new ones every hour), unlike `top_traders` (50 fixed per token). At about 5 passed per 100 and ~280 calls per passed wallet, 100 more wallets would cost about 28,000 calls.
+
 ## TL;DR (5-wallet run, 2026-12-05)
 
 - **The sample target was not reached.** 5 human wallets were analyzed. The target was 15–20, with a budget of 2000 calls. Most candidates from `top_traders` lists are bots or too active. A wallet that passes costs about 70–280 calls.
