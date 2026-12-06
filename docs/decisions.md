@@ -184,3 +184,12 @@ Clicking the badge still opens the card (the user asked for it); Minimize return
 - Measured on jup.ag on 2026-12-05 (swap page, sidebar open): at 1280px the form spans x≈480–990, so the 320px card in the left corner (x 16–336) is clear but the right corner (x 944–1264) covers the right side of the Buy field and the Swap button. At 1024px the form starts at x≈352 (left card clear by 16px). At 800px the form starts at x≈272 and reaches the right edge, and at 700px height the Swap button is near the bottom, so only the sidebar column is free. The thresholds were chosen from these measurements with a margin.
 
 **Revisit when:** jup.ag changes its layout (sidebar width, form width or position, or the width at which the sidebar collapses). Re-measure at 1440, 1280, 1024 and 800px, update `CARD_FITS` and `NARROW` in `apps/extension/src/content/ui.ts`, and update this entry. Below the width where jup.ag hides its sidebar, no free space is guaranteed; the user can still minimize or move the badge.
+
+## D11. Only consenting website users feed the aggregate; extension users never do (2026-12-06)
+
+**Decision (owner):** the cold-start aggregate ("Across the N traders we analyzed…") may grow from real users, but only from wallets analyzed on the future profile website (SPEC part C) with an explicit consent checkbox. Extension users are never included.
+
+- **What is stored:** for each consenting wallet, only the per-signal medians and counts that `walletWeightedMedians()` needs. No wallet address, so it is kept beyond the 30-day retention of profiles.
+- **Why extension users are excluded:** the extension's privacy policy and Chrome Web Store data declarations say the data is used only to show the user their own statistics. Keeping them unchanged keeps the v0.1 review simple and keeps our word to extension users.
+- **Before the website collects anything:** its own privacy notice (what, why, how long, no address); its origin added to the API's `ALLOWED_ORIGINS` (today only `chrome-extension://*`); one record per wallet; a per-source daily limit against someone flooding the aggregate with many wallets.
+- **Bias:** people who analyze themselves are a self-selected group; record the source of every aggregate refresh (research run or website) in `AGGREGATE_SOURCE`.
