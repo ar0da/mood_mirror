@@ -5,6 +5,7 @@ import { serve } from "@hono/node-server";
 import { CgClient } from "@mood-mirror/engine/cg";
 import { getTokenContext } from "@mood-mirror/engine/context";
 import { buildProfile } from "@mood-mirror/engine/pipeline";
+import { getPriceChange } from "@mood-mirror/engine/price-change";
 import { createApp } from "./app.ts";
 import { countCall, openDb, purgeStale } from "./db.ts";
 import { buildHealth } from "./health.ts";
@@ -38,6 +39,7 @@ let readyAt: number | null = null;
 const app = createApp({
   jobs,
   context: (mint) => getTokenContext(cg, mint),
+  priceChange: (mint, since) => getPriceChange(cg, mint, since),
   health: () => buildHealth({ db, cache, jobs, cg, bootStartedAt, readyAt }),
   allowedOrigins: ALLOWED_ORIGINS,
 });

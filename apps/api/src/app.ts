@@ -3,6 +3,7 @@ import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
 import type { TokenContext } from "@mood-mirror/engine/context";
 import { decidePanel } from "@mood-mirror/engine/panel";
+import type { PriceChange } from "@mood-mirror/engine/price-change";
 import type { JobState } from "./jobs.ts";
 import { isSolanaAddress } from "./validate.ts";
 
@@ -11,6 +12,8 @@ export type { JobState };
 export interface AppDeps {
   jobs: { get(wallet: string): JobState };
   context: (mint: string) => Promise<TokenContext>;
+  /** null: no honest price for then or now; throws on an upstream failure. */
+  priceChange: (mint: string, sinceSec: number) => Promise<PriceChange | null>;
   health: () => unknown;
   allowedOrigins: string[];
   rateLimitPerMin?: number;
@@ -18,6 +21,7 @@ export interface AppDeps {
 }
 
 const RETRY_AFTER_S = 30;
+const SINCE_MIN = Date.UTC(2020, 0, 1) / 1000; // /price-change: unix seconds; earlier is a bug (or milliseconds)
 
 /** Exact origins, or a prefix when the entry ends with "*" (e.g. http://localhost:*). */
 export const originAllowed = (origin: string, allowed: string[]) =>
@@ -64,6 +68,20 @@ export function createApp(deps: AppDeps): Hono {
     if (!isSolanaAddress(mint)) return c.json({ error: "invalid_mint" }, 400);
     try {
       return c.json(await deps.context(mint));
+    } catch {
+      return upstream(c);
+    }
+  });
+
+  app.get("/price-change", async (c) => {
+    const mint = c.req.query("mint");
+    if (!isSolanaAddress(mint)) return c.json({ error: "invalid_mint" }, 400);
+    const raw = c.req.query("since") ?? "";
+    const since = Number(raw);
+    if (!/^\d{1,10}$/.test(raw) || since < SINCE_MIN || since > now() / 1000) return c.json({ error: "invalid_since" }, 400);
+    try {
+      const r = await deps.priceChange(mint, since);
+      return r ? c.json(r) : c.json({ error: "no_data" }, 404);
     } catch {
       return upstream(c);
     }

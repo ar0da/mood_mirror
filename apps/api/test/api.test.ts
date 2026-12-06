@@ -27,6 +27,7 @@ function app(state: JobState, over: Partial<AppDeps> = {}) {
   return createApp({
     jobs: { get: () => state },
     context: async () => ctx,
+    priceChange: async () => null,
     health: () => ({ ok: true, coingecko: { callsSinceBoot: 3 } }),
     allowedOrigins: [EXT],
     ...over,
@@ -118,5 +119,46 @@ describe("API", () => {
     assert.equal(r.status, 200);
     assert.deepEqual(JSON.parse(text), { ok: true, coingecko: { callsSinceBoot: 3 } });
     assert.ok(!text.includes(process.env.COINGECKO_API_KEY));
+  });
+});
+
+describe("GET /price-change", () => {
+  const NOW = Date.UTC(2026, 11, 6, 12, 0, 0);
+  const SINCE = NOW / 1000 - 2 * 86_400;
+  const change = { priceThen: 1, priceNow: 0.6, change: -0.4 };
+  const pc = (over: Partial<AppDeps> = {}) => app({ status: "building", step: null, startedAt: "" }, { now: () => NOW, ...over });
+
+  it("valid mint and since → 200 { priceThen, priceNow, change }, passing both to the engine", async () => {
+    const seen: [string, number][] = [];
+    const r = await pc({ priceChange: async (m, s) => (seen.push([m, s]), change) }).request(`/price-change?mint=${MINT}&since=${SINCE}`);
+    assert.equal(r.status, 200);
+    assert.deepEqual(await r.json(), change);
+    assert.deepEqual(seen, [[MINT, SINCE]]);
+  });
+
+  it("invalid or missing mint → 400 invalid_mint", async () => {
+    for (const q of [`since=${SINCE}`, `mint=nope&since=${SINCE}`]) {
+      const r = await pc({ priceChange: async () => change }).request(`/price-change?${q}`);
+      assert.equal(r.status, 400, q);
+      assert.deepEqual(await r.json(), { error: "invalid_mint" });
+    }
+  });
+
+  it("since missing, not a whole number of seconds, before 2020 or in the future → 400 invalid_since", async () => {
+    const future = NOW / 1000 + 3600;
+    for (const s of ["", "abc", "1.5", String(SINCE * 1000), "1500000000", String(future), "-1"]) {
+      const r = await pc({ priceChange: async () => change }).request(`/price-change?mint=${MINT}&since=${s}`);
+      assert.equal(r.status, 400, s);
+      assert.deepEqual(await r.json(), { error: "invalid_since" });
+    }
+  });
+
+  it("no price data → 404 no_data; upstream failure → 503 with retryAfter", async () => {
+    const none = await pc({ priceChange: async () => null }).request(`/price-change?mint=${MINT}&since=${SINCE}`);
+    assert.equal(none.status, 404);
+    assert.deepEqual(await none.json(), { error: "no_data" });
+    const down = await pc({ priceChange: async () => { throw new Error("x"); } }).request(`/price-change?mint=${MINT}&since=${SINCE}`);
+    assert.equal(down.status, 503);
+    assert.deepEqual(await down.json(), { error: "upstream", retryAfter: 30 });
   });
 });

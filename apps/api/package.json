@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Mood Mirror backend: GET /profile/:wallet, GET /context/:mint, GET /panel. Holds the CoinGecko key; see docs/plans/.",
+  "description": "Mood Mirror backend: GET /profile/:wallet, GET /context/:mint, GET /panel, GET /price-change. Holds the CoinGecko key; see docs/plans/.",
   "license": "MIT",
   "scripts": {
     "dev": "node --disable-warning=ExperimentalWarning --import tsx src/server.ts",
