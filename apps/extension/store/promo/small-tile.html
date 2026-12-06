@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<!-- Chrome Web Store small promo tile (440×280). Render to small-tile.png with headless Chrome; command in ../SUBMIT.md. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mood Mirror small promo tile</title>
+<style>
+  html, body { margin: 0; width: 440px; height: 280px; overflow: hidden; }
+  body {
+    font-family: -apple-system, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+    color: #f5f7ff;
+    background:
+      radial-gradient(260px 200px at 92% 10%, rgba(139, 108, 240, 0.45), transparent 70%),
+      radial-gradient(220px 160px at 8% 105%, rgba(52, 211, 153, 0.22), transparent 70%),
+      #101222;
+    position: relative;
+  }
+  .icon { position: absolute; left: 22px; top: 30px; width: 92px; height: 92px; } /* the 128 px icon has 12.5% transparent padding */
+  h1 { position: absolute; left: 122px; top: 46px; margin: 0; font-size: 36px; font-weight: 700; letter-spacing: -0.5px; }
+  .sub { position: absolute; left: 122px; top: 92px; margin: 0; font-size: 15px; color: #c9c3ef; }
+  .tag {
+    position: absolute; left: 34px; top: 146px; margin: 0;
+    font-size: 23px; line-height: 1.3; font-weight: 600; width: 380px;
+  }
+  .chips { position: absolute; left: 34px; bottom: 30px; display: flex; gap: 10px; }
+  .chip { font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 999px; border: 1px solid; }
+  .warn { color: #f6b04a; border-color: rgba(246, 176, 74, 0.6); background: rgba(246, 176, 74, 0.12); }
+  .good { color: #34d399; border-color: rgba(52, 211, 153, 0.6); background: rgba(52, 211, 153, 0.12); }
+  .calm { color: #c9c3ef; border-color: rgba(201, 195, 239, 0.4); background: rgba(139, 108, 240, 0.14); }
+</style>
+</head>
+<body>
+  <img class="icon" src="../../icons/icon-128.png" alt="">
+  <h1>Mood Mirror</h1>
+  <p class="sub">for jup.ag · read-only</p>
+  <p class="tag">See your own trading history<br>before you swap.</p>
+  <div class="chips">
+    <span class="chip warn">Heads-up</span>
+    <span class="chip good">Your style</span>
+    <span class="chip calm">Never signs</span>
+  </div>
+</body>
+</html>

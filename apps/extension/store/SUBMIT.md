@@ -22,7 +22,13 @@ Owner does the account and the payment; everything to paste or upload is in [`li
 3. **Store listing tab.** Paste the description, pick the category and language from `listing.md`. Upload:
    - Store icon: `apps/extension/icons/icon-128.png`
    - Screenshots: `apps/extension/store/screenshots/*.png`
-   - If the dashboard asks for a small promo tile (440×280), tell Claude; it is not prepared yet.
+   - Small promo tile (440×280): `apps/extension/store/promo/small-tile.png`. Source: `small-tile.html` next to it; to re-render (a throwaway headless profile, your own Chrome is untouched):
+     ```
+     cd ~/mood_mirror/apps/extension/store/promo
+     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --user-data-dir="$(mktemp -d)" \
+       --disable-extensions --hide-scrollbars --force-device-scale-factor=1 --window-size=440,280 \
+       --screenshot="$PWD/small-tile.png" "file://$PWD/small-tile.html"
+     ```
    - Homepage / support URL: `https://github.com/ar0da/mood_mirror`
 4. **Privacy practices tab.** Paste the single purpose and the two permission justifications, answer "No" to remote code, tick the two data types and the three certifications, and paste the privacy policy URL, all from `listing.md`.
 5. **Distribution tab.** Visibility **Unlisted**, all regions, free.

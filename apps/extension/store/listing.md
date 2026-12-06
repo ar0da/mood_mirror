@@ -46,7 +46,9 @@ Privacy policy: https://github.com/ar0da/mood_mirror/blob/main/docs/privacy.md
 4. The panel asking "Detected XXXX…YYYY — analyze?" after connecting a wallet.
 5. The popup: active wallet with "(pasted)", the "Detected: … [Use]" row and "profile ready".
 
-Save them as `apps/extension/store/screenshots/01-pump.png` … `05-popup.png`.
+Saved as `apps/extension/store/screenshots/01-pump.png`, `02-new-pool-better.png`, `03-cold-start.png`, `04-detected.png`, `05-popup.png`.
+
+**Small promo tile** (440×280): `apps/extension/store/promo/small-tile.png`, rendered from `small-tile.html` (command in `SUBMIT.md`).
 
 ## Privacy practices tab
 
