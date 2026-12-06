@@ -1,12 +1,12 @@
 // Wallet → Profile. Ported from the per-wallet flow of scripts/sinyal-test.ts (processWallet), reduced to what the
 // product needs: the primary (pump_s_20) and secondary (yeni_pool_24) signals on de-duplicated buys (SPEC 3, 4, 7).
-import { classify } from "./classify.ts";
+import { classify, type Leg } from "./classify.ts";
 import type { CgClient } from "./cg.ts";
 import { hourStore, priceHoursBefore } from "./hourly.ts";
 import { enrich, type EnrichedLeg } from "./metrics.ts";
 import { personalStats, type PersonalStats } from "./personal.ts";
-import { ensurePools, poolCreated } from "./pools.ts";
-import { addDays, ensurePrices, priceStore } from "./prices.ts";
+import { ensurePools, poolCreated, POOLS_PER_CALL } from "./pools.ts";
+import { addDays, closeAt, ensurePrices, priceStore } from "./prices.ts";
 import { loadSentiment } from "./sentiment.ts";
 import { computeSignals } from "./signals.ts";
 import { botSignal, fetchWalletTrades } from "./trades.ts";
@@ -24,6 +24,8 @@ export interface Profile {
   firstTradeAt: string | null;
   lastTradeAt: string | null;
   capped: boolean;
+  /** The call budget ran out before every bought token had its daily and hourly prices; stats use fewer buys. Absent in profiles built before this field. */
+  budgetLimited?: boolean;
   isBot: boolean;
   stats: PersonalStats;
   traderType: TraderType;
@@ -54,6 +56,58 @@ export function resetStores(): void {
   poolCreated.clear();
 }
 
+export interface PriceFetch {
+  /** Buy leg → price change over the 24 hours before the buy (null: no usable hourly price). Skipped tokens are absent. */
+  hourlyPump: Map<Leg, number | null>;
+  tokensSkipped: number;
+  budgetLimited: boolean;
+}
+
+/**
+ * Daily and hourly prices token by token, the token with the newest buy first. When the budget runs out, whole older
+ * tokens are dropped, so every token that was fetched has both prices: the pump signal is never left without data
+ * while the daily prices used the whole budget. Only buys that can have a 30-day return (buy day + 30 ≤ yesterday)
+ * are fetched: the stats use nothing else, and sells use the trade's own price.
+ */
+export async function fetchPricesByToken(cg: CgClient, legs: Leg[], yesterday: string, canSpend: () => boolean): Promise<PriceFetch> {
+  const lastUsableDay = addDays(yesterday, -30);
+  const tokens = new Map<string, { start: string; end: string; lastBuy: string; buys: Leg[] }>();
+  for (const l of legs) {
+    if (l.side !== "buy" || l.day > lastUsableDay) continue;
+    const t = tokens.get(l.token) ?? { start: l.day, end: l.day, lastBuy: l.ts, buys: [] };
+    if (l.day < t.start) t.start = l.day;
+    if (l.day > t.end) t.end = l.day;
+    if (l.ts > t.lastBuy) t.lastBuy = l.ts;
+    t.buys.push(l);
+    tokens.set(l.token, t);
+  }
+
+  const hourlyPump = new Map<Leg, number | null>();
+  let tokensSkipped = 0;
+  let budgetLimited = false;
+  for (const [mint, t] of [...tokens].sort(([, a], [, b]) => b.lastBuy.localeCompare(a.lastBuy))) {
+    if (!canSpend()) {
+      tokensSkipped++;
+      budgetLimited = true;
+      continue;
+    }
+    const end = addDays(t.end, 31) < yesterday ? addDays(t.end, 31) : yesterday;
+    const series = await ensurePrices(cg, mint, addDays(t.start, -1), end);
+    for (const b of [...t.buys].sort((a, c) => c.ts.localeCompare(a.ts))) {
+      if (!b.priceUsd) continue;
+      // No close 30 days later (often a token GeckoTerminal no longer serves): the buy cannot count, so no hourly call.
+      if (!closeAt(series, addDays(b.day, 30))) {
+        hourlyPump.set(b, null);
+        continue;
+      }
+      const r = await priceHoursBefore(cg, mint, Math.floor(Date.parse(b.ts) / 1000), 24, canSpend);
+      if (r.status === "skipped_budget") budgetLimited = true;
+      hourlyPump.set(b, r.status === "ok" ? b.priceUsd / r.price - 1 : null);
+    }
+  }
+  return { hourlyPump, tokensSkipped, budgetLimited };
+}
+
 const seedOf = (s: string) => [...s].reduce((h, ch) => (Math.imul(h, 31) + ch.charCodeAt(0)) | 0, 7);
 
 export async function buildProfile(cg: CgClient, wallet: string, opts: BuildOptions = {}): Promise<Profile> {
@@ -71,35 +125,26 @@ export async function buildProfile(cg: CgClient, wallet: string, opts: BuildOpti
     const buyCount = legs.filter((l) => l.side === "buy").length;
 
     let stats = personalStats([], seedOf(wallet));
+    let budgetLimited = false;
     if (!bot.isBot && buyCount > 0) {
       step("prices");
       const sentiment = await loadSentiment(cg);
       const yesterday = addDays(asOf.toISOString().slice(0, 10), -1);
-      const ranges = new Map<string, { start: string; end: string }>();
-      for (const l of legs) {
-        const r = ranges.get(l.token) ?? { start: l.day, end: l.day };
-        if (l.day < r.start) r.start = l.day;
-        if (l.day > r.end) r.end = l.day;
-        ranges.set(l.token, r);
-      }
-      for (const [mint, r] of ranges) {
-        const end = addDays(r.end, 31) < yesterday ? addDays(r.end, 31) : yesterday;
-        await ensurePrices(cg, mint, addDays(r.start, -1), end);
-      }
+      const buyPools = legs.filter((l) => l.side === "buy" && l.pool).map((l) => l.pool as string);
+      const poolReserve = Math.ceil(new Set(buyPools).size / POOLS_PER_CALL);
+      const canSpend = () => cg.calls - start < maxCalls - poolReserve;
+      const fetched = await fetchPricesByToken(cg, legs, yesterday, canSpend);
+      budgetLimited = fetched.budgetLimited;
       const enriched = enrich(legs, sentiment, priceStore, asOf);
-      const buys = enriched.filter((l) => l.side === "buy");
 
       step("pools");
-      await ensurePools(cg, buys.map((b) => b.pool).filter((p): p is string => !!p));
+      await ensurePools(cg, buyPools);
 
-      step("hourly");
+      // enrich keeps the order of legs, so each enriched leg takes its source leg's hourly pump.
       const hourlyPump = new Map<EnrichedLeg, number | null>();
-      const canSpend = () => cg.calls - start < maxCalls - 20;
-      for (const b of [...buys].sort((a, c) => c.ts.localeCompare(a.ts))) {
-        if (!b.priceUsd) continue;
-        const r = await priceHoursBefore(cg, b.token, Math.floor(Date.parse(b.ts) / 1000), 24, canSpend);
-        hourlyPump.set(b, r.status === "ok" ? b.priceUsd / r.price - 1 : null);
-      }
+      enriched.forEach((e, i) => {
+        if (fetched.hourlyPump.has(legs[i])) hourlyPump.set(e, fetched.hourlyPump.get(legs[i]) ?? null);
+      });
 
       step("stats");
       const sig = computeSignals(enriched, { tz: opts.tz ?? "UTC", hourlyPump });
@@ -116,6 +161,7 @@ export async function buildProfile(cg: CgClient, wallet: string, opts: BuildOpti
       firstTradeAt: tr.trades[0]?.block_timestamp ?? null,
       lastTradeAt: tr.trades.at(-1)?.block_timestamp ?? null,
       capped: tr.capped,
+      budgetLimited,
       isBot: bot.isBot,
       stats,
       traderType: traderTypeOf(stats, bot.isBot),

@@ -193,3 +193,20 @@ Clicking the badge still opens the card (the user asked for it); Minimize return
 - **Why extension users are excluded:** the extension's privacy policy and Chrome Web Store data declarations say the data is used only to show the user their own statistics. Keeping them unchanged keeps the v0.1 review simple and keeps our word to extension users.
 - **Before the website collects anything:** its own privacy notice (what, why, how long, no address); its origin added to the API's `ALLOWED_ORIGINS` (today only `chrome-extension://*`); one record per wallet; a per-source daily limit against someone flooding the aggregate with many wallets.
 - **Bias:** people who analyze themselves are a self-selected group; record the source of every aggregate refresh (research run or website) in `AGGREGATE_SOURCE`.
+
+## D12. Profile builds spend the call budget token by token (2026-12-06)
+
+**Problem (found in the production restart test):** a build fetched daily prices for every token first and hourly prices after. For wallets with many tokens, the daily prices used the whole 250-call budget, so no buy had an hourly price and the pump signal was always `insufficient`. 9 of the 30 research wallets need more than 250 calls. Example `CvvXhh…oKev` (248 tokens): production gave pump 0/0; the research run (539 calls) gave pump "worse", q = 0.013.
+
+**Decision (owner):** fix the order, not the budget (`fetchPricesByToken` in `packages/engine/src/pipeline.ts`).
+
+- Tokens are fetched newest buy first, daily and hourly prices together. When the budget runs out, whole older tokens are dropped, so every fetched token has both prices.
+- Only buys that can have a 30-day return are fetched (buy day + 30 ≤ yesterday). Tokens that were only sold and buys younger than 30 days cost nothing.
+- No hourly call for a buy without a close 30 days later. About 3 in 4 tokens of such wallets are memecoins GeckoTerminal no longer serves (404).
+- Pool lookups are reserved out of `maxCalls` before prices.
+- The profile carries `budgetLimited: true` when tokens were dropped.
+- Result for `CvvXhh…oKev` at 250 calls: 74 buys with a 30-day return (was 49), pump "worse" −43 pts, q = 0.041; new pool "worse" −26 pts, q = 0.065.
+- `maxCalls` stays 250.
+- **Known gap:** the budget counts calls per attempt; a build restarted mid-way can spend up to 250 more calls (finished steps replay from cache).
+
+**Later improvement (not now, owner):** one hourly request with `before_timestamp` = buy + 30 days covers about 41 days (1000 hours), so the same response has both the price 24 hours before the buy and the price 30 days after. That would remove the daily request and roughly halve the cost per token. Cost: the 30-day return would come from an hourly close instead of the daily close that the research and the aggregate used, so compare both on a few wallets before switching.
