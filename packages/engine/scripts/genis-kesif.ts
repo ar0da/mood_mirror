@@ -20,8 +20,12 @@ import { botSignal, fetchWalletTrades, windows, type Trade } from "../src/trades
 const TOTAL_BUDGET = Number(process.env.CG_BUDGET ?? 4000);
 const RESERVE_STEP4 = Number(process.env.CG_RESERVE_STEP4 ?? 250); // holders_chart calls in scripts/sinyal-test-2.ts
 const STEP3_BUDGET = TOTAL_BUDGET - RESERVE_STEP4;
-const TARGET = 20;
+// Night run 2026-12-06 (owner-approved: up to 20,000 calls or 08:00 TR, as many wallets as it finds):
+// TARGET=100000 STOP_AT=<ISO time> CG_BUDGET=20000 TOKENS_WANTED=30. STOP_AT ends the wallet loop cleanly so the
+// results file and the later steps still run; genis-result.json is also rewritten after every analyzed wallet.
+const TARGET = Number(process.env.TARGET ?? 20);
 const MIN_TARGET = 15;
+const STOP_AT = process.env.STOP_AT ? Date.parse(process.env.STOP_AT) : Infinity;
 const TOKENS_WANTED = Number(process.env.TOKENS_WANTED ?? 15); // 10 gave 233 candidates; more for the larger target
 const PROBE_WINDOWS = 2; // newest two 30-day windows
 const PROBE_MIN_DAYS = 14; // ≥ 300 trades within 14 days → far above the 3000-trade cap
@@ -63,10 +67,16 @@ interface WalletOut {
 // ------------------------------------------------------------------ tokens
 async function pickTokens() {
   const picked: { mint: string; symbol: string; id: string; launched: string; volume24h: number }[] = [];
-  const m = await cg.get("/coins/markets", { vs_currency: "usd", category: MEME_CATEGORY, order: "market_cap_desc", per_page: 100, page: 1 }, "discovery");
+  // Page 1 (top 100 by market cap) gave only 15 qualifying tokens; MARKET_PAGES widens the search (2026-12-06 night run).
+  const markets: any[] = [];
+  for (let page = 1; page <= Number(process.env.MARKET_PAGES ?? 1); page++) {
+    const m = await cg.get("/coins/markets", { vs_currency: "usd", category: MEME_CATEGORY, order: "market_cap_desc", per_page: 100, page }, "discovery");
+    if (!Array.isArray(m.body) || m.body.length === 0) break;
+    markets.push(...m.body);
+  }
   const list = await cg.get("/coins/list", { include_platform: "true" }, "discovery");
   const mintOf = new Map<string, string>((list.body ?? []).map((c: any) => [c.id, c.platforms?.solana ?? ""]));
-  for (const c of m.body ?? []) {
+  for (const c of markets) {
     if (picked.length >= TOKENS_WANTED) break;
     const mint = mintOf.get(c.id);
     if (!mint || BASES.has(mint) || !(c.total_volume >= MIN_VOLUME_USD)) continue;
@@ -222,10 +232,16 @@ say(`Candidates: ${candidates.length} (${PREVIOUS.length} previous + top_traders
 const sentiment = await loadSentiment(cg);
 const out: WalletOut[] = [];
 const prefilter: { address: string; reason: string }[] = [];
+const writeResult = () => writeFileSync("genis-result.json", JSON.stringify({
+  ranAt: NOW.toISOString(), rules: { FIRST_TRADE_BEFORE, DEDUP_MIN, DEDUP_MAX, MAX_BOUGHT_TOKENS, WALLET_CALL_CAP, LAUNCH_AFTER, MIN_VOLUME_USD, MEME_CATEGORY },
+  tokens, candidates: candidates.length, prefilter, wallets: out, networkCalls: cg.calls, cacheHits: cg.cacheHits, usage: cg.usage, log,
+  signals: SIGNALS.map((s) => s.key), hourlySeries: hourStore.size,
+}, null, 1) + "\n");
 let analyzed = 0;
 try {
   for (const c of candidates) {
     if (analyzed >= TARGET) break;
+    if (Date.now() >= STOP_AT) { say(`Stopping: STOP_AT ${new Date(STOP_AT).toISOString()} reached`); break; }
     if (cg.calls > STEP3_BUDGET - 120) { say(`Stopping: step-3 budget nearly used (${cg.calls}/${STEP3_BUDGET})`); break; }
     if (c.source !== "previous sample") {
       // Cheapest first: probe (2 calls, reused by the full fetch) on trade count, token count and the bot rule; pnl only for survivors.
@@ -234,7 +250,7 @@ try {
     }
     const w = await analyze(c, sentiment);
     out.push(w);
-    if (w.status.startsWith("ok")) analyzed++;
+    if (w.status.startsWith("ok")) { analyzed++; writeResult(); }
     const s = w.stats;
     say(`${short(w.address)} [${w.source}] ${w.status}${w.note ? ` (${w.note})` : ""} calls=${w.calls} total=${cg.calls}` +
       (s ? ` | dedup ${s.nBuysDedup}, r30 ${s.nBuysWithR30}; pump ${s.pump.verdict} ${s.pump.diffPts?.toFixed(0)} (${s.pump.nYes}/${s.pump.nNo}); pool ${s.newPool.verdict} ${s.newPool.diffPts?.toFixed(0)} (${s.newPool.nYes}/${s.newPool.nNo})` : ""));
@@ -245,8 +261,4 @@ try {
 }
 const ok = out.filter((w) => w.status.startsWith("ok"));
 say(`Done in ${((Date.now() - t0) / 1000).toFixed(0)} s: ${prefilter.length + out.length} candidates screened, ${ok.length} analyzed (target ${MIN_TARGET}–${TARGET}), network calls ${cg.calls}, cache hits ${cg.cacheHits}`);
-writeFileSync("genis-result.json", JSON.stringify({
-  ranAt: NOW.toISOString(), rules: { FIRST_TRADE_BEFORE, DEDUP_MIN, DEDUP_MAX, MAX_BOUGHT_TOKENS, WALLET_CALL_CAP, LAUNCH_AFTER, MIN_VOLUME_USD, MEME_CATEGORY },
-  tokens, candidates: candidates.length, prefilter, wallets: out, networkCalls: cg.calls, cacheHits: cg.cacheHits, usage: cg.usage, log,
-  signals: SIGNALS.map((s) => s.key), hourlySeries: hourStore.size,
-}, null, 1) + "\n");
+writeResult();

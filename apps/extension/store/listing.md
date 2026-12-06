@@ -42,7 +42,7 @@ Privacy policy: https://github.com/ar0da/mood_mirror/blob/main/docs/privacy.md
 **Screenshots** (1280×800 PNG, at least 1, up to 5; v0.1 shows only what v0.1 does, so no interstitial):
 1. jup.ag swap page with a pumped token; the panel shows the orange personal pump line (wallet 1y3V, for example token `Bn9oW3GVKQdgNJG5w5P53dbuZfUtAehwFAniZYry68T8` while it is up >20%).
 2. A token whose pool is younger than 24 h; the green line "This style has worked for you" (wallet 1y3V).
-3. The same kind of token with a wallet that has little history: the "Not enough of your own trades yet. Across the 5 traders we analyzed…" line.
+3. The same kind of token with a wallet that has little history: the "Not enough of your own trades yet. Across the 27 traders we analyzed…" line.
 4. The panel asking "Detected XXXX…YYYY — analyze?" after connecting a wallet.
 5. The popup: active wallet with "(pasted)", the "Detected: … [Use]" row and "profile ready".
 

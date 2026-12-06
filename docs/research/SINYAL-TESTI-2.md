@@ -3,7 +3,18 @@
 Date: 2026-12-05 (data as of 2026-12-04 ≈23:45 UTC). Scripts: `packages/engine/scripts/genis-kesif.ts` (sample) and
 `packages/engine/scripts/sinyal-test-2.ts` (tests). Generated tables: [`SINYAL-TESTI-2.data.md`](SINYAL-TESTI-2.data.md).
 
-## TL;DR
+## Night run 2026-12-06 (30 wallets) — supersedes the 5-wallet numbers below
+
+Owner-approved larger run (budget raised from 4000 to 20,000 calls, no wallet cap, stop at 07:30 TR). It ended at 01:18 TR because the candidates ran out, not the budget: 17 qualifying memecoins → 452 `top_traders` candidates → 317 dropped by the cheap pre-filter (pnl 205, probe 81, bot 31), 135 fully analyzed, **30 passed** (others: bot 52, too young 25, de-duplicated buys out of range 22, too active or too costly 6). Network calls 8,915 (step 3: 8,665; step 4: 250), cache hits 2,642. 1y3V dropped out of the sample (47 de-duplicated buys, the rule needs 50). Tables: [`SINYAL-TESTI-2.data.md`](SINYAL-TESTI-2.data.md).
+
+- **Both product signals hold, now with many wallets.** Pump >20% (hourly, 24h): −20 points pooled (q <0.001), significant in the same direction in 11 of 27 wallets with enough data, opposite in 1. New pool <24h: −20 points (q <0.001), same direction in **18 of 27**, opposite in **0**.
+- **The effect is smaller than in the 5-wallet run** (−28 / −36 there), same direction.
+- **Product verdicts per wallet** (D6 rule): pump worse 10, better 1, no difference 16, insufficient 3; new pool worse 18, no difference 9, insufficient 3. `CcUZ…Xpot` is pump "better" (+32) and new pool "worse" (−39): a demo candidate.
+- **Dropped signals stay dropped.** Market greed (F&G >55): −4 points (q 0.010, 4 of 22 wallets), below the 10-point rule; fear (<45) +8. `token_greed` −18 overall, but 435 of its 501 flags are pump buys; among non-pump buys it is +19, while pump keeps −13 among buys `token_greed` did not flag. Revenge, night and F&G variants: no effect.
+- **Cold-start aggregate refreshed** (`src/aggregate-data.ts`, wallet-weighted, 27 wallets per signal): pump −62% vs −35%; new pool −93% vs −50%.
+- **Limits.** Candidates are top traders of popular memecoins, likely more active and more successful than ordinary buyers. `holders_chart` was capped at 250 calls (`HOLDERS_CAP`), so 333 of 337 tokens had no holder growth; this only affects `token_greed`. Next: sample ordinary buyers from pool trades (memecoin pools and SOL/USDC pools) and compare.
+
+## TL;DR (5-wallet run, 2026-12-05)
 
 - **The sample target was not reached.** 5 human wallets were analyzed. The target was 15–20, with a budget of 2000 calls. Most candidates from `top_traders` lists are bots or too active. A wallet that passes costs about 70–280 calls.
 - **New pool <24h is the most consistent signal across wallets.** Pooled, it is −36 points vs own median (q 0.001). It is significant in the same direction in 4 of 5 wallets, and in none in the opposite direction.

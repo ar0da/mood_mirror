@@ -19,8 +19,8 @@ A read-only Chrome extension that shows a Solana trader **their own history** ri
    - **New pool:** the pool is younger than 24h.
 
    The panel shows a signal only when it applies to the selected token **and** the user's own data passes the display rule (D6: q < 0.10, n ≥ 5 in both groups, |diff| ≥ 10 points). If both apply, it shows both, in the user's own direction ("worse", or "this style has worked for you").
-   - Evidence, pooled: pump −28 points, new pool −36 points vs own median (q 0.001, 5 wallets).
-   - New pool was significant in the same direction in 4 of 5 wallets; pump in 1–2.
+   - Evidence (night run 2026-12-06, 30 wallets): pump −20 points, new pool −20 points vs own median, pooled (q <0.001).
+   - New pool was significant in the same direction in 18 of 27 wallets with enough data, none opposite; pump in 11 of 27, one opposite. (5-wallet run: −28 / −36.)
    - Direction can differ per user: 1y3V pump −101 / new pool +355.
 4. **Every personal warning triggers the interstitial,** whichever signal it comes from. Aggregate (cold-start) lines never do.
 5. **Dropped signals (not shown in the panel):** revenge trading, night trading, buy streaks, F&G zones, and from SINYAL-TESTI-2 `token_greed`, `size_spike`, `fg_percentile` and `fg_change_7d`. `token_greed` adds nothing beyond pump. `size_spike` went the other way. The F&G variants showed no separation. F&G stays a context line only.
