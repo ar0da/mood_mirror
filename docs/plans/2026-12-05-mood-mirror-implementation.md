@@ -311,6 +311,7 @@ v0.2 may only flip `MM_INTERSTITIAL` (D9), so all of this ships in v0.1, switche
 **Scope:** privacy policy page (`docs/privacy.md`, served by GitHub Pages or read on GitHub), store listing texts and assets in `apps/extension/store/` (short and long description, 128 px icon, 1280×800 screenshots), the production zip from M3b. The owner creates the developer account and pays the fee; the agent prepares the upload checklist (`apps/extension/store/SUBMIT.md`). The same zip goes on a GitHub Release `v0.1.0`; the README gets unpacked install steps.
 **Acceptance:** the submission is sent as **unlisted** (screenshot of "Pending review"). The privacy disclosure states that only the public wallet address and the token mint are sent, to our API (and from there to CoinGecko).
 **Risks:** review can take hours to a week (D9).
+**Status 2026-12-06:** submitted for review as unlisted; item ID `deajiffhdimffbhidijpmpnkmdlhceko`. Uploaded: `mood-mirror-0.1.0.zip` (production build, `MM_API_URL` = the Railway API, interstitial off; a rebuild from `main` gave identical contents), five screenshots, the 440×280 small promo tile, test instructions with the public demo wallet 1y3V. Publisher declared as a non-trader (EU DSA; free, no monetization). Still to do: GitHub Release `v0.1.0` with the same zip.
 
 ## M4 — "Skipping saved you $X" endpoint and production E2E (Dec 9)
 
