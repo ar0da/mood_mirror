@@ -96,7 +96,8 @@ export function ttlMs(label: string, category: Category, now: number): number {
 
 export class CgClient {
   private key = loadKey();
-  private last = 0;
+  /** Bir sonraki ağ çağrısının en erken zamanı (ms). */
+  private next = 0;
   /** Her ağ çağrısında (önbellek isabeti değil) çağrılır — API'de günlük sayaç için. */
   onNetworkCall: (() => void) | null = null;
   /** Ağa giden (önbellekten gelmeyen) istek sayısı — bütçe buna göre. */
@@ -151,9 +152,10 @@ export class CgClient {
     let n408 = 0;
     for (let attempt = 1; attempt <= 5; attempt++) {
       if (this.calls >= this.budget) throw new BudgetExceeded(`Çağrı bütçesi (${this.budget}) doldu: ${label}`);
-      const wait = this.last + this.minGapMs - Date.now();
-      if (wait > 0) await sleep(wait);
-      this.last = Date.now();
+      // Slot ayrılır, sonra beklenir: eşzamanlı çağıranlar aynı eski `next`i görüp birlikte ateşlemesin (sıra da korunur).
+      const at = Math.max(Date.now(), this.next);
+      this.next = at + this.minGapMs;
+      if (at > Date.now()) await sleep(at - Date.now());
       this.calls++;
       this.onNetworkCall?.();
       const u = (this.usage[this.scope] ??= {});

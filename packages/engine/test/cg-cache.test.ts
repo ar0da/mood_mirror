@@ -89,4 +89,19 @@ describe("CgClient with a CacheStore", () => {
     await cg.get("/onchain/networks/solana/pools/multi/A", {}, "pools");
     assert.equal(n, 1);
   });
+
+  it("keeps the minimum gap between concurrent calls and sends them in call order", async () => {
+    const GAP = 40;
+    const sent: { url: string; at: number }[] = [];
+    globalThis.fetch = (async (url: string) => {
+      sent.push({ url: String(url), at: performance.now() });
+      return new Response("{}", { status: 200 });
+    }) as typeof fetch;
+    const cg = new CgClient(10, new MemCache(), GAP);
+    await Promise.all(["A", "B", "C", "D", "E"].map((p) => cg.get(`/onchain/networks/solana/pools/multi/${p}`, {}, "pools")));
+    assert.deepEqual(sent.map((s) => s.url.at(-1)), ["A", "B", "C", "D", "E"]);
+    // Slots follow a fixed schedule, so one late timer shortens the next measured gap; the k-th call is still ≥ k gaps in.
+    const offsets = sent.map((s) => s.at - sent[0]!.at);
+    assert.ok(offsets.every((o, k) => o >= k * GAP - 2), `offsets ${offsets.map((o) => o.toFixed(0)).join(", ")} ms`);
+  });
 });
