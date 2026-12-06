@@ -278,6 +278,8 @@ Old M3 (popup, store) and M4 (deploy) merged, deploy first; the extension parts 
 
 **Status 2026-12-05:** deployed at `https://mood-mirrorapi-production.up.railway.app`. Done: cold profile (26 s, peak RSS 113 MB), sleep and wake ×5 (median 1.58 s, max 2.93 s, data kept; numbers in D3), `check-secrets` green. Still to do: the interrupted-build test (restart during a build), and seeing "Waking up…" in the extension on a real wake.
 
+**Status 2026-12-06:** interrupted build done on Railway: a restart during a build requeued the job, which finished with 28 steps replayed from the cache (D3). Real wake seen in the extension: after 12 idle minutes the owner opened a jup.ag token page with the production build, the panel showed "Waking up…" briefly, and `/health` confirmed a fresh boot at that moment (`boot.readyMs` 198). **M3a done.**
+
 ### M3b — Production build (Dec 6)
 
 **Scope:** `build.mjs`: a production build (`NODE_ENV=production`) fails unless `MM_API_URL` is set to an `https://` URL; a dev build keeps `http://localhost:8787`. New build setting `MM_INTERSTITIAL` (default: on in dev, **off** in production for v0.1). `npm run zip -w apps/extension` builds for production and writes `apps/extension/release/mood-mirror-<version>.zip`. No minification, no obfuscation (D9).
