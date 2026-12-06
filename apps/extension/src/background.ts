@@ -19,6 +19,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     api.profile(msg.wallet).then(sendResponse, () => sendResponse(null)); // popup: status + profile for the mini-profile
     return true;
   }
+  if (msg?.type === "priceChange" && isSolanaAddress(msg.mint) && Number.isInteger(msg.since)) {
+    api.priceChange(msg.mint, msg.since).then(sendResponse, () => sendResponse(null)); // popup: a skip's move since
+    return true;
+  }
   return false;
 });
 

@@ -74,7 +74,8 @@ async function onDetected(address: string) {
 
 async function recordDecision(p: PanelPayload, decision: DecisionRecord["decision"]) {
   const { skips } = (await chrome.storage.local.get("skips")) as { skips?: unknown };
-  const r: DecisionRecord = { mint: p.mint, ts: new Date().toISOString(), decision, amountUsd: null };
+  // `wallet` is the one the payload was asked for: a wallet change clears lastPayload before the guard can use it.
+  const r: DecisionRecord = { mint: p.mint, wallet, ts: new Date().toISOString(), decision, amountUsd: null };
   await chrome.storage.local.set({ skips: addDecision(readDecisions(skips), r) });
 }
 

@@ -5,6 +5,7 @@
 // answered after 1.5 s, so the panel can say "Waking up Mood Mirror…".
 import type { PanelPayload } from "@mood-mirror/engine/panel";
 import type { Profile } from "@mood-mirror/engine/pipeline";
+import type { PriceChange } from "@mood-mirror/engine/price-change";
 
 export interface ApiClientOptions {
   fetchImpl?: typeof fetch;
@@ -60,6 +61,12 @@ export class ApiClient {
     return a.status === 200 && isProfile(a.body) ? { status: "ready", profile: a.body } : null;
   }
 
+  /** How a skipped token moved since `sinceSec` (popup), or null (no data, API down, malformed answer). */
+  async priceChange(mint: string, sinceSec: number): Promise<PriceChange | null> {
+    const a = await this.request(`/price-change?${new URLSearchParams({ mint, since: String(sinceSec) })}`);
+    return a?.status === 200 && isPriceChange(a.body) ? a.body : null;
+  }
+
   private async request(path: string, onWaking?: () => void): Promise<Answer | null> {
     const cold = this.lastOkAt == null || Date.now() - this.lastOkAt > this.o.idleMs;
     const timeoutMs = cold ? this.o.coldTimeoutMs : this.o.warmTimeoutMs;
@@ -97,6 +104,11 @@ function isProfile(x: unknown): x is Profile {
   const p = x as Profile | null;
   return !!p && typeof p === "object" && p.version === 1 && typeof p.wallet === "string" && typeof p.isBot === "boolean"
     && !!p.stats && typeof p.stats === "object" && !!p.stats.pump && !!p.stats.newPool;
+}
+
+function isPriceChange(x: unknown): x is PriceChange {
+  const p = x as PriceChange | null;
+  return !!p && typeof p === "object" && [p.priceThen, p.priceNow, p.change].every((v) => typeof v === "number" && Number.isFinite(v));
 }
 
 function isPanelPayload(x: unknown): x is PanelPayload {

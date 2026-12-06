@@ -159,6 +159,20 @@ describe("ApiClient.profile (popup mini-profile)", () => {
   });
 });
 
+describe("ApiClient.priceChange (popup: how a skipped token moved since)", () => {
+  const pc = { priceThen: 1, priceNow: 0.6, change: -0.4 };
+  it("200 → { priceThen, priceNow, change }; URL carries mint and since in seconds", async () => {
+    const { f, calls } = fakeFetch([{ status: 200, body: pc }]);
+    assert.deepEqual(await new ApiClient("http://api", { fetchImpl: f }).priceChange(M, 1_765_000_000), pc);
+    assert.equal(calls[0], `http://api/price-change?mint=${M}&since=1765000000`);
+  });
+  it("404 no_data, a malformed body or an error → null", async () => {
+    assert.equal(await new ApiClient("http://api", { fetchImpl: fakeFetch([{ status: 404, body: { error: "no_data" } }]).f }).priceChange(M, 1), null);
+    assert.equal(await new ApiClient("http://api", { fetchImpl: fakeFetch([{ status: 200, body: { change: "x" } }]).f }).priceChange(M, 1), null);
+    assert.equal(await new ApiClient("http://api", { fetchImpl: fakeFetch([{ error: true }]).f }).priceChange(M, 1), null);
+  });
+});
+
 describe("pollWhileBuilding", () => {
   beforeEach(() => mock.timers.enable({ apis: ["setTimeout", "Date"], now: 0 }));
   afterEach(() => mock.timers.reset());

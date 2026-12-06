@@ -5,7 +5,8 @@ import { isSolanaAddress, shortAddress } from "./lib/address.ts";
 import { miniProfile, moveText } from "@mood-mirror/engine/panel";
 import type { SignalStat } from "@mood-mirror/engine/personal";
 import type { Profile } from "@mood-mirror/engine/pipeline";
-import { readDecisions } from "./lib/skips.ts";
+import type { PriceChange } from "@mood-mirror/engine/price-change";
+import { decisionsFor, readDecisions, savingsText, sinceText, type DecisionRecord } from "./lib/skips.ts";
 import { clearWallets, pasteWallet, switchTo, WALLET_KEYS, type WalletSource, type WalletState } from "./lib/wallet-store.ts";
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -87,19 +88,31 @@ function switchRow(s: WalletState, source: WalletSource, label: string): HTMLEle
   return node("div", "row", node("span", "what", `${label}: `, node("code", null, shortAddress(w))), use);
 }
 
-/** "Are you sure?" decisions, newest first (hidden while MM_INTERSTITIAL is off, as in the v0.1 store build). */
-async function showDecisions() {
+/** The active wallet's "Are you sure?" decisions, newest first (hidden while MM_INTERSTITIAL is off, as in the v0.1
+ *  store build, and when there is no wallet). */
+async function showDecisions(wallet: string | null) {
   const box = $("decisions");
   if (!MM_INTERSTITIAL) { box.replaceChildren(); return; }
   const { skips } = (await chrome.storage.local.get("skips")) as { skips?: unknown };
-  const list = readDecisions(skips);
+  const list = decisionsFor(readDecisions(skips), wallet);
+  if (!list.length) { box.replaceChildren(); return; }
   const nSkip = list.filter((r) => r.decision === "skip").length;
   const h = node("h2", null, `Your "Are you sure?" decisions: ${nSkip} skipped, ${list.length - nSkip} bought anyway`);
-  const ul = node("ul", null);
-  for (const r of list.slice(0, 10)) {
-    ul.append(node("li", "muted", `${new Date(r.ts).toLocaleString()} · ${shortAddress(r.mint)} · ${r.decision === "skip" ? "skipped" : "bought anyway"}`));
-  }
-  box.replaceChildren(h, ...(list.length ? [ul] : []));
+  const shown = list.slice(0, 10);
+  const rowText = (r: DecisionRecord) => `${new Date(r.ts).toLocaleString()} · ${shortAddress(r.mint)} · ${r.decision === "skip" ? "skipped" : "bought anyway"}`;
+  const rows = shown.map((r) => node("li", "muted", rowText(r)));
+  const ul = node("ul", null, ...rows);
+  const saved = node("div", "saved");
+  box.replaceChildren(h, saved, ul);
+  // M4: how each shown skip moved since (GET /price-change through the background); rows stay as they are on failure.
+  const changes = await Promise.all(shown.map(async (r, i) => {
+    if (r.decision !== "skip") return null;
+    const since = Math.floor(Date.parse(r.ts) / 1000);
+    const pc = (await chrome.runtime.sendMessage({ type: "priceChange", mint: r.mint, since }).catch(() => null)) as PriceChange | null;
+    if (pc) rows[i]!.textContent = `${rowText(r)} · ${sinceText(pc.change)}`;
+    return pc?.change ?? null;
+  }));
+  saved.textContent = savingsText(changes.filter((c) => c != null)) ?? "";
 }
 
 function setStatus(kind: "ready" | "building" | "unreachable" | null, text = "") {
@@ -110,9 +123,9 @@ function setStatus(kind: "ready" | "building" | "unreachable" | null, text = "")
 function setMood(m: Mood | "calm") { document.body.className = `mood-${m}`; }
 
 async function show() {
-  void showDecisions();
   const s = (await chrome.storage.local.get([...WALLET_KEYS])) as WalletState;
   const wallet = isSolanaAddress(s.wallet) ? s.wallet : null;
+  void showDecisions(wallet);
   $("current").textContent = wallet ? shortAddress(wallet) : "";
   $("source").textContent = wallet
     ? (s.walletSource === "pasted" ? "· pasted here" : s.walletSource === "detected" ? "· detected on jup.ag" : "")
