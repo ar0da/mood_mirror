@@ -120,6 +120,9 @@ export async function buildProfile(cg: CgClient, wallet: string, opts: BuildOpti
   try {
     step("trades");
     const tr = await fetchWalletTrades(cg, wallet, opts.maxTrades ?? 3000, { endMs: Math.floor((asOf.getTime() - 60_000) / 600_000) * 600_000 });
+    // A missing trade window would silently change the stats (or empty them in an outage), so an incomplete
+    // trade history is a failed build: the job retries, and a previously stored profile stays in place (D13).
+    if (tr.errors.length > 0) throw new Error(`trades incomplete: ${tr.errors.length} window(s) failed; first: ${tr.errors[0]}`);
     const bot = botSignal(tr.trades);
     const { legs } = classify(tr.trades);
     const buyCount = legs.filter((l) => l.side === "buy").length;

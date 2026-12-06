@@ -210,3 +210,13 @@ Clicking the badge still opens the card (the user asked for it); Minimize return
 - **Known gap:** the budget counts calls per attempt; a build restarted mid-way can spend up to 250 more calls (finished steps replay from cache).
 
 **Later improvement (not now, owner):** one hourly request with `before_timestamp` = buy + 30 days covers about 41 days (1000 hours), so the same response has both the price 24 hours before the buy and the price 30 days after. That would remove the daily request and roughly halve the cost per token. Cost: the 30-day return would come from an hourly close instead of the daily close that the research and the aggregate used, so compare both on a few wallets before switching.
+
+## D13. An incomplete trade history fails the build (2026-12-06)
+
+**Problem (security audit run-1, lead 3):** when a trades window request failed (quota exhausted, outage, 401/403, a 408 after the 7-day split), `fetchWalletTrades` recorded the error and skipped the window, and `buildProfile` ignored the errors. The worker stored the result as `done` and overwrote any earlier good profile. In a full outage that profile had `tradeCount 0`, so for 24 hours the panel showed "Not enough of your own trades yet" in place of the user's own pump line. Reproduced in `apps/api/test/fail-open.test.ts` and against a local API run with an invalid key.
+
+**Decision:** `buildProfile` throws when `tr.errors` is not empty. The job retries (up to 3 attempts; successful windows replay from cache), then becomes `error`.
+
+- A previously stored profile stays in place and is still served as ready.
+- A wallet with no profile gets the error state (`503`, retried on the next request) instead of a wrong one.
+- **Cost:** a wallet with a window that fails on every attempt (for example a persistent 408 on a 7-day sub-window) no longer gets a partial profile. Watch `jobs.error` in `/health`.
