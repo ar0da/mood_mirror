@@ -255,7 +255,7 @@ The order follows the SPEC timeline. The stretch days come **after** E2E, README
 **Files:** `src/content/panel.ts`, `src/content/panel.css` (inlined into the shadow root).
 - Produces: `function renderPanel(host: HTMLElement, p: PanelPayload | null): void` (null removes the panel) and `function renderLoading(host: HTMLElement, state: "waking" | "loading"): void` (a compact card with a spinner: "Waking up Mood Mirror…" or "Loading…"; replaced by `renderPanel`). It renders lines in order with tone colors, the footer "Data by CoinGecko API · Not financial advice", and a close button (hidden until the next route change).
 - Placement: a fixed-position card, bottom-right, not inside jup.ag's React tree (one host `div#mood-mirror-root` on `document.body`).
-- [ ] Manual check on 3 tokens (pumped, flat, no OHLCV). Commit `feat(extension): passive panel`.
+- [x] Manual check on 3 tokens (pumped, flat, no OHLCV): done on the production zip in the M4 E2E (QI, BONK, USDC), 2026-12-07. Commit `feat(extension): passive panel`.
 
 ---
 
@@ -322,7 +322,14 @@ v0.2 may only flip `MM_INTERSTITIAL` (D9), so all of this ships in v0.1, switche
 **Status 2026-12-06:** endpoint done (`packages/engine/src/price-change.ts`, route in `apps/api/src/app.ts`). priceNow uses the same hourly request as `/context` (shared 5 min cache). priceThen is the close of the last candle that had closed at the skip, asked with `before_timestamp` = the skip's hour boundary, so it is cached for good and skips in the same hour share it. No candle within 6 h before the skip, or no OHLCV → 404 `no_data`; upstream failure → 503. Checked against CoinGecko locally (BONK, 2 days: 2 calls, then cache hits). Also fixed the `cg.ts` pacer under concurrency (found in the queue-options note): the slot is reserved before sleeping, so concurrent calls keep the gap and their order.
 **Owner decision 2026-12-06 ("$X" without amounts):** `amountUsd` is still always null (the swap amount is not read from jup.ag), so the M3d formula Σ `amountUsd × −change` would always say $0. The popup instead shows each skip's move ("down 40% since", "up 12% since (missed)") and a total per $100 in each skipped token: "Skipping saved you $X: $100 in each of the N tokens you skipped would be $Y now" (or "cost you $X in missed gains"). Only the 10 newest decisions are priced. A real-amount sum can be added to the same line once the amount is read.
 **Owner decision 2026-12-06 (decisions per wallet):** each record now keeps the wallet whose profile triggered the layer, and the popup shows only the active wallet's decisions (none without a wallet; records from before this change have no wallet and are not shown).
-**Verified 2026-12-06:** the dev build's popup (local API) showed "Skipping cost you $9 in missed gains: $100 in each of the 2 tokens you skipped would be $209 now" for two skips (WIF up 12%, BONK down 3%). Still to do: the production E2E on real jup.ag.
+**Verified 2026-12-06:** the dev build's popup (local API) showed "Skipping cost you $9 in missed gains: $100 in each of the 2 tokens you skipped would be $209 now" for two skips (WIF up 12%, BONK down 3%).
+**Production E2E 2026-12-07 (done):** the v0.1.0 store zip, unpacked, against the Railway API (after the M4 deploy), on real jup.ag with a funded wallet connected:
+- BONK (not pumped): "This token is up 7% today." and the market mood line.
+- USDC (no usable data): "Today's price change isn't available." Cause: CoinGecko's token OHLCV uses a thin USDC/ACR pool (11 candles in 15 h), so there is no candle 24 h back. The code's honesty rule is right; other tokens whose top pool is odd can do the same (note for M5).
+- QI (pumped, +45%): "Heads-up" with the personal finding ("usually down 56% a month later", based on 14 trades).
+- No Preview button on any page. Swap on QI with an amount: no modal, the wallet's confirm prompt opened directly (cancelled), so no swap guard is installed.
+- Popup: profile, chart and "63 buys analyzed"; no "Are you sure?" section.
+UI note for `ui-polish`: one large value (new pools +359%) sets the chart axis to ±500%, which shrinks the pump finding (−56%), the main warning, to a dot.
 
 ## M5 — E2E, demo wallets, aggregate report (Dec 10)
 
