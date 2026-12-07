@@ -28,8 +28,10 @@ function app(state: JobState, over: Partial<AppDeps> = {}) {
     jobs: { get: () => state },
     context: async () => ctx,
     priceChange: async () => null,
+    contribute: () => ({ status: 404 }),
     health: () => ({ ok: true, coingecko: { callsSinceBoot: 3 } }),
     allowedOrigins: [EXT],
+    websiteOrigin: "https://ar0da.github.io",
     ...over,
   });
 }

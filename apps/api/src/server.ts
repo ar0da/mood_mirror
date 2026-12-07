@@ -7,6 +7,7 @@ import { getTokenContext } from "@mood-mirror/engine/context";
 import { buildProfile } from "@mood-mirror/engine/pipeline";
 import { getPriceChange } from "@mood-mirror/engine/price-change";
 import { createApp } from "./app.ts";
+import { contribute } from "./contribute.ts";
 import { countCall, openDb, purgeStale } from "./db.ts";
 import { buildHealth } from "./health.ts";
 import { ProfileJobs } from "./jobs.ts";
@@ -17,7 +18,8 @@ const bootStartedAt = Math.round(Date.now() - process.uptime() * 1000);
 
 const DATA_DIR = process.env.DATA_DIR || "./.data";
 const PORT = Number(process.env.PORT || 8787);
-const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "http://localhost:*,chrome-extension://*")
+const WEBSITE_ORIGIN = process.env.WEBSITE_ORIGIN || "https://ar0da.github.io";
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || `http://localhost:*,chrome-extension://*,${WEBSITE_ORIGIN}`)
   .split(",").map((s) => s.trim()).filter(Boolean);
 const CACHE_MAX_BYTES = Number(process.env.CACHE_MAX_BYTES || 350 * 1024 * 1024);
 
@@ -40,8 +42,10 @@ const app = createApp({
   jobs,
   context: (mint) => getTokenContext(cg, mint),
   priceChange: (mint, since) => getPriceChange(cg, mint, since),
+  contribute: (wallet) => contribute(db, wallet, Date.now()),
   health: () => buildHealth({ db, cache, jobs, cg, bootStartedAt, readyAt }),
   allowedOrigins: ALLOWED_ORIGINS,
+  websiteOrigin: WEBSITE_ORIGIN,
 });
 
 purgeStale(db); // privacy policy: 30 days unused → deleted; also hourly below

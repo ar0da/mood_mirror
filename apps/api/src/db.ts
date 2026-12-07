@@ -1,5 +1,6 @@
 // SQLite on the Railway volume: everything that must survive the service sleeping (D3).
 import { DatabaseSync } from "node:sqlite";
+import type { SignalRow, WalletRow } from "@mood-mirror/engine/aggregate";
 
 export function openDb(path: string): DatabaseSync {
   const db = new DatabaseSync(path);
@@ -36,8 +37,59 @@ export function openDb(path: string): DatabaseSync {
       day TEXT PRIMARY KEY,
       calls INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS aggregate_contributions (
+      id INTEGER PRIMARY KEY,
+      day TEXT NOT NULL,
+      source TEXT NOT NULL,
+      pump_med_yes REAL,
+      pump_med_no REAL,
+      pump_n_yes INTEGER,
+      pump_n_no INTEGER,
+      new_pool_med_yes REAL,
+      new_pool_med_no REAL,
+      new_pool_n_yes INTEGER,
+      new_pool_n_no INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS aggregate_contributions_day ON aggregate_contributions(day);
   `);
+  const profileCols = db.prepare("PRAGMA table_info(profiles)").all() as { name: string }[];
+  if (!profileCols.some((c) => c.name === "contributed_at")) {
+    db.exec("ALTER TABLE profiles ADD COLUMN contributed_at INTEGER");
+  }
   return db;
+}
+
+interface ContributionDbRow {
+  pump_med_yes: number | null;
+  pump_med_no: number | null;
+  pump_n_yes: number | null;
+  pump_n_no: number | null;
+  new_pool_med_yes: number | null;
+  new_pool_med_no: number | null;
+  new_pool_n_yes: number | null;
+  new_pool_n_no: number | null;
+}
+
+function toSignalRow(medYes: number | null, medNo: number | null, nYes: number | null, nNo: number | null): SignalRow | null {
+  if (medYes == null || medNo == null || nYes == null || nNo == null) return null;
+  return { medYes, medNo, nYes, nNo };
+}
+
+/** Anonymous per-wallet medians contributed by consenting website users (D11). */
+export function readWebsiteRows(db: DatabaseSync): WalletRow[] {
+  const rows = db
+    .prepare(
+      `SELECT pump_med_yes, pump_med_no, pump_n_yes, pump_n_no,
+              new_pool_med_yes, new_pool_med_no, new_pool_n_yes, new_pool_n_no
+       FROM aggregate_contributions
+       WHERE source = 'website'`,
+    )
+    .all() as unknown as ContributionDbRow[];
+  return rows.map((r) => ({
+    pump: toSignalRow(r.pump_med_yes, r.pump_med_no, r.pump_n_yes, r.pump_n_no),
+    newPool: toSignalRow(r.new_pool_med_yes, r.new_pool_med_no, r.new_pool_n_yes, r.new_pool_n_no),
+    source: "website",
+  }));
 }
 
 const dayOf = (d: Date) => d.toISOString().slice(0, 10);

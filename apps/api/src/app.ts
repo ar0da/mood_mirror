@@ -5,18 +5,21 @@ import { SEED_AGGREGATES } from "@mood-mirror/engine/aggregate";
 import type { TokenContext } from "@mood-mirror/engine/context";
 import { decidePanel } from "@mood-mirror/engine/panel";
 import type { PriceChange } from "@mood-mirror/engine/price-change";
+import type { ContributeResult } from "./contribute.ts";
 import type { JobState } from "./jobs.ts";
 import { isSolanaAddress } from "./validate.ts";
 
-export type { JobState };
+export type { ContributeResult, JobState };
 
 export interface AppDeps {
   jobs: { get(wallet: string): JobState };
   context: (mint: string) => Promise<TokenContext>;
   /** null: no honest price for then or now; throws on an upstream failure. */
   priceChange: (mint: string, sinceSec: number) => Promise<PriceChange | null>;
+  contribute: (wallet: string) => ContributeResult;
   health: () => unknown;
   allowedOrigins: string[];
+  websiteOrigin: string;
   rateLimitPerMin?: number;
   now?: () => number;
 }
@@ -34,7 +37,14 @@ export function createApp(deps: AppDeps): Hono {
   const limit = deps.rateLimitPerMin ?? 60;
   const hits = new Map<string, number[]>();
 
-  app.use("*", cors({ origin: (o) => (o && originAllowed(o, deps.allowedOrigins) ? o : null), allowMethods: ["GET"] }));
+  app.use(
+    "*",
+    cors({
+      origin: (o) => (o && originAllowed(o, deps.allowedOrigins) ? o : null),
+      allowMethods: ["GET", "POST"],
+      allowHeaders: ["Content-Type"],
+    }),
+  );
 
   app.use("*", async (c, next) => {
     if (c.req.path === "/health") return next();
@@ -109,6 +119,21 @@ export function createApp(deps: AppDeps): Hono {
         aggregates: SEED_AGGREGATES,
       }),
     );
+  });
+
+  app.post("/contribute/:wallet", (c) => {
+    const wallet = c.req.param("wallet");
+    if (!isSolanaAddress(wallet)) return c.json({ error: "invalid_wallet" }, 400);
+    const origin = c.req.header("origin");
+    const ct = (c.req.header("content-type") ?? "").split(";")[0].trim().toLowerCase();
+    if (origin !== deps.websiteOrigin || ct !== "application/json") {
+      return c.json({ error: "forbidden" }, 403);
+    }
+    const res = deps.contribute(wallet);
+    if (res.status === 404) return c.json({ error: "profile_not_found" }, 404);
+    if (res.status === 409) return c.json({ error: "already_contributed" }, 409);
+    if (res.status === 429) return c.json({ error: "daily_limit" }, 429);
+    return res.added ? c.json({ added: true }, 200) : c.json({ added: false, reason: res.reason }, 200);
   });
 
   return app;
