@@ -37,7 +37,7 @@ Store build, production API.
 
 | # | Do | Expect | Result |
 |---|---|---|---|
-| 2.1 | Paste a valid wallet with no trades, open a pumped token | the labeled aggregate line ("Across N wallets we studied…"), never an empty panel or an error | 2026-12-07 pass at the API level (local API, random new wallet `CpeM…wvHm`, 0 trades, 29 calls; QI +42%): "Not enough of your own trades yet. Across the 27 traders we analyzed, buys after a pump were usually down 62% a month later." |
+| 2.1 | Paste a valid wallet with no trades, open a pumped token | the labeled aggregate line ("Across N wallets we studied…"), never an empty panel or an error | 2026-12-07 pass at the API level (local API, random new wallet `CpeM…wvHm`, 0 trades, 29 calls; QI +42%): "Not enough of your own trades yet. Across the 27 traders we analyzed, buys after a pump were usually down 62% a month later." After the 2026-12-07 aggregate refresh this reads "Across the 55 traders … down 65% …" (`panel.test.ts` checks the sentence against `AGGREGATE_PUMP`). |
 | 2.2 | Popup for the same wallet | "Not enough history yet" (or the cold-start label), no chart | |
 
 ## 3. A token CoinGecko has no OHLCV for

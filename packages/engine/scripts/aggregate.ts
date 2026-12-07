@@ -1,14 +1,21 @@
-// Regenerates src/aggregate-data.ts (the cold-start line) from genis-result.json. No API calls.
-// Usage (from packages/engine, after scripts/genis-kesif.ts): npx tsx scripts/aggregate.ts
+// Regenerates src/aggregate-data.ts (the cold-start line) from one or more result files of scripts/genis-kesif.ts,
+// pooled as one sample (default: genis-result.json). No API calls.
+// Usage (from packages/engine): npx tsx scripts/aggregate.ts [genis-result.json genis-token-result.json ...]
 import { readFileSync, writeFileSync } from "node:fs";
 import { walletWeightedMedians } from "../src/aggregate.ts";
 
-const data = JSON.parse(readFileSync("genis-result.json", "utf8"));
-const wallets = data.wallets.filter((w: any) => String(w.status).startsWith("ok"));
+const files = process.argv.length > 2 ? process.argv.slice(2) : ["genis-result.json"];
+const parts = files.map((file) => {
+  const data = JSON.parse(readFileSync(file, "utf8"));
+  const wallets = data.wallets.filter((w: any) => String(w.status).startsWith("ok"));
+  return { file, ranAt: data.ranAt, wallets };
+});
+const wallets = parts.flatMap((p) => p.wallets);
+if (new Set(wallets.map((w: any) => w.address)).size !== wallets.length) throw new Error("a wallet appears in more than one file");
 const of = (key: string) =>
   walletWeightedMedians(wallets.map((w: any) => ({ r30: w.rows.map((r: any) => r.r30), flags: w.rows.map((r: any) => r.flags[key]) })));
 const out = {
-  generatedFrom: `genis-result.json (step-3 run ${data.ranAt}, ${wallets.length} analyzed wallets)`,
+  generatedFrom: parts.map((p) => `${p.file} (run ${p.ranAt}, ${p.wallets.length} analyzed wallets)`).join(" + "),
   pump: of("pump_s_20"),
   newPool: of("yeni_pool_24"),
 };
