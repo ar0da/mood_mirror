@@ -8,6 +8,7 @@ WORKDIR /app
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY apps/api/package.json apps/api/
 COPY apps/extension/package.json apps/extension/
+COPY apps/web/package.json apps/web/
 COPY packages/engine/package.json packages/engine/
 # Only the API, the engine and the root tools (tsx runs the TypeScript sources); not the extension's build tools.
 RUN npm ci -w @mood-mirror/api -w @mood-mirror/engine --include-workspace-root --ignore-scripts && npm cache clean --force

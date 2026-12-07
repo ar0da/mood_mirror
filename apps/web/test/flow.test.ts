@@ -114,7 +114,7 @@ describe("contributeProfile", () => {
     assert.equal(capturedInit?.method, "POST");
     assert.deepEqual(capturedInit?.headers, { "Content-Type": "application/json" });
     assert.equal(capturedInit?.body, "{}");
-    assert.equal(added.message, "Added. You're one of 56 traders now.");
+    assert.equal(added.message, "Added. Thanks for making the numbers more reliable for everyone.");
     assert.equal(added.done, true);
 
     const research = await contributeProfile(API, WALLET, makeFetch(jsonRes(200, { added: false, reason: "research_wallet", wallets: { pump: 55, newPool: 52 } })));
@@ -132,6 +132,10 @@ describe("contributeProfile", () => {
     const cap = await contributeProfile(API, WALLET, makeFetch(jsonRes(429, { error: "daily_limit" })));
     assert.equal(cap.message, "Too many people joined today, please try again tomorrow.");
     assert.equal(cap.done, false);
+
+    const busy = await contributeProfile(API, WALLET, makeFetch(jsonRes(429, { error: "rate_limited" })));
+    assert.equal(busy.message, "Too many requests. Please wait a minute and try again.");
+    assert.equal(busy.done, false);
 
     const forbidden = await contributeProfile(API, WALLET, makeFetch(jsonRes(403, { error: "forbidden" })));
     assert.equal(forbidden.message, "Couldn't add you from here.");

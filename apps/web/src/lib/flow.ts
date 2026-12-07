@@ -177,7 +177,8 @@ export async function contributeProfile(
         ok: true,
         done: true,
         wallets: body.wallets,
-        message: `Added. You're one of ${body.wallets.pump} traders now.`,
+        // The API doesn't say which signal(s) this wallet qualified on, so no single "N" is reliable here.
+        message: "Added. Thanks for making the numbers more reliable for everyone.",
       };
     }
     if (body?.reason === "research_wallet") {
@@ -198,7 +199,10 @@ export async function contributeProfile(
     return { ok: true, done: true, message: "Already counted." };
   }
   if (res.status === 429) {
-    return { ok: false, done: false, message: "Too many people joined today, please try again tomorrow." };
+    const err = ((await res.json().catch(() => null)) as { error?: string } | null)?.error;
+    return err === "daily_limit"
+      ? { ok: false, done: false, message: "Too many people joined today, please try again tomorrow." }
+      : { ok: false, done: false, message: "Too many requests. Please wait a minute and try again." };
   }
   if (res.status === 403) {
     return { ok: false, done: false, message: "Couldn't add you from here." };
