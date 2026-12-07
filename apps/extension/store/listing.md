@@ -59,7 +59,7 @@ Saved as `apps/extension/store/screenshots/01-pump.png`, `02-new-pool-better.png
 
 **Permission justifications:**
 - `storage`: Keeps the user's chosen wallet address (pasted or detected), dismissed addresses and the user's "Skip" / "Buy anyway" decisions on the device. The decision list stays on the device; only the token address and time of each skip shown in the popup are sent to the Mood Mirror API, to show the price change since the skip.
-- Host permission `https://jup.ag/*`: The extension runs only on jup.ag. It reads the selected token from the page URL, reads the connected wallet's public address with the user's confirmation, and shows a read-only panel on the page.
+- Host permission `https://jup.ag/*`: The extension runs only on jup.ag. It reads the selected token from the page URL, reads the connected wallet's public address with the user's confirmation, and shows a panel on the page. When the user's own history flags a risky buy, it asks "Are you sure?" after the Swap click; it never signs or changes the transaction.
 
 **Remote code:** No, I am not using remote code. (All JavaScript is in the package; the API returns JSON data only.)
 
