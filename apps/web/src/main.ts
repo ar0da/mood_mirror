@@ -6,6 +6,7 @@ import { miniProfile, moveText } from "@mood-mirror/engine/panel";
 import type { SignalStat } from "@mood-mirror/engine/personal";
 import type { Profile } from "@mood-mirror/engine/pipeline";
 import { normalizeAddress, shortAddress } from "./lib/address.ts";
+import { CARD_HEIGHT, CARD_WIDTH, cardModel, drawCard, ensureCardFont } from "./lib/card.ts";
 import { contributeProfile, loadProfile, stepText } from "./lib/flow.ts";
 import { shareUrl } from "./lib/share.ts";
 
@@ -112,6 +113,104 @@ function setMood(m: Mood | "calm") {
   document.body.className = `mood-${m}`;
 }
 
+let activeCardObjectUrl: string | null = null;
+let cardRenderSeq = 0;
+
+function revokeCardObjectUrl(): void {
+  if (activeCardObjectUrl) {
+    URL.revokeObjectURL(activeCardObjectUrl);
+    activeCardObjectUrl = null;
+  }
+}
+
+function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob | null> {
+  return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+}
+
+function renderShare(p: Profile): HTMLElement | null {
+  const model = cardModel(p);
+  if (!model) return null;
+
+  const seq = ++cardRenderSeq;
+  const img = node("img", "share-card-img");
+  img.width = CARD_WIDTH;
+  img.height = CARD_HEIGHT;
+  img.alt = `Your Mood Mirror card: ${model.label}`;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = CARD_WIDTH;
+  canvas.height = CARD_HEIGHT;
+
+  const status = node("div", "share-status");
+  status.setAttribute("role", "status");
+  status.setAttribute("aria-live", "polite");
+
+  const actions: HTMLElement[] = [];
+
+  let copyBtn: HTMLButtonElement | null = null;
+  if (typeof navigator.clipboard?.write === "function" && typeof window.ClipboardItem === "function") {
+    copyBtn = node("button", null, "Copy image");
+    copyBtn.type = "button";
+    copyBtn.disabled = true;
+    let resetTimer = 0;
+    copyBtn.addEventListener("click", async () => {
+      status.textContent = "";
+      try {
+        // Pass a promise (not an awaited blob) so Safari keeps the click's clipboard permission.
+        const blob = canvasToBlob(canvas).then((b) => b ?? Promise.reject(new Error("Canvas export failed")));
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+        copyBtn!.textContent = "Copied";
+        window.clearTimeout(resetTimer);
+        resetTimer = window.setTimeout(() => {
+          copyBtn!.textContent = "Copy image";
+        }, 2000);
+      } catch {
+        status.textContent = "Couldn't copy. Use Download instead.";
+      }
+    });
+    actions.push(copyBtn);
+  }
+
+  const downloadLink = node("a", "btn", "Download card");
+  downloadLink.download = `mood-mirror-${p.wallet.slice(0, 6)}.png`;
+  actions.push(downloadLink);
+
+  const shareLink = node("a", "btn primary", "Share on X");
+  shareLink.href = shareUrl(p, window.location.href);
+  shareLink.target = "_blank";
+  shareLink.rel = "noopener noreferrer";
+  actions.push(shareLink);
+
+  const note = node(
+    "p",
+    "share-note",
+    "Copy or download the card, then add it to your post. Your link contains your public wallet address.",
+  );
+
+  void (async () => {
+    await ensureCardFont();
+    if (seq !== cardRenderSeq) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    drawCard(ctx, model);
+    const dataUrl = canvas.toDataURL("image/png");
+    img.src = dataUrl;
+    if (copyBtn) copyBtn.disabled = false;
+
+    const blob = await canvasToBlob(canvas);
+    if (seq !== cardRenderSeq) return;
+    if (blob) {
+      revokeCardObjectUrl();
+      activeCardObjectUrl = URL.createObjectURL(blob);
+      downloadLink.href = activeCardObjectUrl;
+    } else {
+      downloadLink.href = dataUrl;
+    }
+  })();
+
+  return node("div", "share-box", img, node("div", "share-actions", ...actions), status, note);
+}
+
 function renderBuilding(wallet: string, message: string): void {
   const existing = $("view").querySelector<HTMLElement>("[data-building-wallet]");
   if (existing && existing.dataset.buildingWallet === wallet) {
@@ -119,6 +218,8 @@ function renderBuilding(wallet: string, message: string): void {
     if (title) title.textContent = message;
     return;
   }
+  cardRenderSeq++;
+  revokeCardObjectUrl();
   setMood("calm");
   const orb = node("span", "mirror big");
   orb.setAttribute("aria-hidden", "true");
@@ -135,6 +236,8 @@ function renderBuilding(wallet: string, message: string): void {
 }
 
 function renderError(wallet: string, message: string): void {
+  cardRenderSeq++;
+  revokeCardObjectUrl();
   setMood("calm");
   const orb = node("span", "mirror big");
   orb.setAttribute("aria-hidden", "true");
@@ -213,6 +316,7 @@ function renderConsent(wallet: string): HTMLElement {
 }
 
 function renderReady(p: Profile): void {
+  revokeCardObjectUrl();
   const m = miniProfile(p);
   const mood = moodOf(p);
   setMood(mood);
@@ -237,17 +341,7 @@ function renderReady(p: Profile): void {
   const hero = node("div", "hero", orb, heroText);
 
   const c = chart(p);
-
-  const shareLink = node("a", "btn", "Share on X");
-  shareLink.href = shareUrl(p, window.location.href);
-  shareLink.target = "_blank";
-  shareLink.rel = "noopener noreferrer";
-  const shareBox = node(
-    "div",
-    "share-box",
-    shareLink,
-    node("span", "share-note", "Your link contains your public wallet address."),
-  );
+  const shareBox = renderShare(p);
 
   const kids: HTMLElement[] = [
     walletBar,
@@ -255,7 +349,7 @@ function renderReady(p: Profile): void {
     emphasized(m.line, "pline"),
     ...(m.basis ? [node("div", "basis", m.basis)] : []),
     ...(c ? [c] : []),
-    shareBox,
+    ...(shareBox ? [shareBox] : []),
     ...(!p.isBot ? [renderConsent(p.wallet)] : []),
   ];
 

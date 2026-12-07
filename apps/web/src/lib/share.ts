@@ -6,35 +6,40 @@ import type { Profile } from "@mood-mirror/engine/pipeline";
 export const FALLBACK_SHARE_TEXT = "I checked my own Solana trading habits with Mood Mirror.";
 export const MAX_SHARE_CHARS = 230;
 
-function firstPersonLine(kind: "pump" | "new_pool", s: SignalStat): string {
-  const a = moveText(s.medYes);
-  const b = moveText(s.medNo);
-  const betterLead = (s.medYes ?? 0) > 0;
-
-  if (kind === "pump") {
-    if (s.verdict === "better") {
-      return betterLead
-        ? `When I bought after a pump I was usually ${a} a month later. Other buys: ${b}. This style worked for me.`
-        : `When I bought after a pump I was usually ${a} a month later, better than my other buys (${b}).`;
-    }
-    return `When I bought after a pump I was usually ${a} a month later. Other buys: ${b}.`;
-  }
-
-  if (s.verdict === "better") {
-    return betterLead
-      ? `My early buys in pools under a day old were usually ${a} a month later. Other buys: ${b}. This style worked for me.`
-      : `My early buys in pools under a day old were usually ${a} a month later, better than my other buys (${b}).`;
-  }
-  return `My buys in pools under a day old were usually ${a} a month later. Other buys: ${b}.`;
+function article(word: string): "a" | "an" {
+  return /^[aeiou]/i.test(word) ? "an" : "a";
 }
 
 function clamp(text: string, max: number): string {
   return text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`;
 }
 
+function fitLines(lines: string[]): string {
+  const full = lines.join("\n");
+  if (full.length <= MAX_SHARE_CHARS) return full;
+  const withoutHook = lines.length >= 4 ? lines.slice(0, 3).join("\n") : full;
+  return clamp(withoutHook, MAX_SHARE_CHARS);
+}
+
+function findingLines(label: string, kind: "pump" | "new_pool", s: SignalStat): string[] {
+  const dot = s.verdict === "worse" ? "🟠" : "🟢";
+  const situation = kind === "pump" ? "Buying after a pump" : "Buying pools under a day old";
+  const hook =
+    s.verdict === "worse"
+      ? "Mirror doesn't lie. What's yours? 👇"
+      : "Turns out my FOMO works?? What's yours? 👇";
+
+  return [
+    `🪞 My trading mirror says I'm ${article(label)} ${label} ${dot}`,
+    `${situation}: ${moveText(s.medYes)} a month later.`,
+    `My other buys: ${moveText(s.medNo)}.`,
+    hook,
+  ];
+}
+
 /**
- * First-person headline from miniProfile's strongest personal comparison, in consumer language.
- * Falls back to a neutral line when there is no personal verdict (or for bot profiles). Always ≤ 230 chars.
+ * Playful first-person post text from miniProfile's strongest personal comparison, in consumer language.
+ * Falls back to a neutral line for bot profiles. Always ≤ 230 chars.
  */
 export function shareText(profile: Profile): string {
   if (profile.isBot) return FALLBACK_SHARE_TEXT;
@@ -44,13 +49,24 @@ export function shareText(profile: Profile): string {
     { s: newPool, kind: "new_pool" as const },
   ].filter((f) => f.s.verdict === "worse" || f.s.verdict === "better");
 
-  if (!findings.length) return FALLBACK_SHARE_TEXT;
+  if (findings.length) {
+    const top = findings.reduce((a, b) => (Math.abs(b.s.diffPts ?? 0) > Math.abs(a.s.diffPts ?? 0) ? b : a));
+    const { label } = miniProfile(profile);
+    return fitLines(findingLines(label, top.kind, top.s));
+  }
 
-  const top = findings.reduce((a, b) => (Math.abs(b.s.diffPts ?? 0) > Math.abs(a.s.diffPts ?? 0) ? b : a));
-  const { label } = miniProfile(profile);
-  const sentence = firstPersonLine(top.kind, top.s);
-  const withLabel = `${label}: ${sentence}`;
-  return clamp(withLabel.length <= MAX_SHARE_CHARS ? withLabel : sentence, MAX_SHARE_CHARS);
+  if (pump.verdict === "insufficient" && newPool.verdict === "insufficient") {
+    return fitLines([
+      "🪞 I asked my trading mirror about my Solana habits.",
+      "Not enough trades yet to see a pattern. Check yours 👇",
+    ]);
+  }
+
+  return fitLines([
+    "🪞 I asked my trading mirror about my Solana habits.",
+    "It says: no clear pattern. Boring or balanced? 🤔",
+    "Check yours 👇",
+  ]);
 }
 
 /** Build the X post intent URL with encoded text and `<siteUrl>?address=<wallet>`. */
