@@ -12,6 +12,7 @@ Built for the CoinGecko × Superteam "Long Tail" hackathon, Consumer Apps track.
 ## Demo
 
 - Demo video (2 min): <https://youtu.be/J1aC9_XKELg>
+- Website: <https://ar0da.github.io/mood_mirror/> — see any wallet's profile and share it
 - Install from the Chrome Web Store (unlisted; v0.1.0 live, v0.2.0 in review): <https://chromewebstore.google.com/detail/deajiffhdimffbhidijpmpnkmdlhceko>
 - Install without the store (same build as the store version, talks to the hosted API):
   1. Download `mood-mirror-<version>.zip` from the latest [GitHub Release](https://github.com/ar0da/mood_mirror/releases).
@@ -135,6 +136,7 @@ Data by [CoinGecko API](https://www.coingecko.com/en/api).
 - **Why the MAIN-world script exists:** Wallet extensions expose Wallet Standard objects (and legacy `window.phantom.solana`) only in the page's JavaScript world (`world: "MAIN"`), which an isolated content script cannot read. `wallet-main.ts` reads only the public address and posts it via `window.postMessage` on the same origin; `wallet-bridge.ts` checks the message source, origin, and base58 address format, and nothing is sent until you confirm the address.
 - **What leaves the browser:** Only (1) the public Solana wallet address you confirm or paste, (2) the buy token mint read from the jup.ag URL, and (3) in v0.2+, the token mint and timestamp of each skip displayed in the popup so `/price-change` can compute "Skipping saved you $X" (without your wallet address or decision label). No private keys, seed phrases, signatures, balances, transaction contents, cookies, analytics, or browsing history outside jup.ag are collected.
 - **Backend-only API key:** The CoinGecko API key lives only on the backend API; the extension never sees it.
+- **Anonymous aggregate (website only):** The profile website offers an unticked opt-in checkbox to add per-signal results (without a wallet address) to the anonymous totals shown to Mood Mirror users ([`docs/privacy-website.md`](docs/privacy-website.md)); extension users never contribute.
 - Full details and retention rules: [`docs/privacy.md`](docs/privacy.md).
 
 ## Roadmap
@@ -147,6 +149,7 @@ Data by [CoinGecko API](https://www.coingecko.com/en/api).
 packages/engine     profile engine (trade classification, signals, statistics)
 apps/api            backend API: /profile, /context, /panel, /price-change, /health
 apps/extension      Chrome extension (Manifest V3)
+apps/web            static profile website (GitHub Pages)
 docs/               spec, research reports, plans, decisions
 ```
 

@@ -22,6 +22,8 @@ Mood Mirror does **not** collect private keys, seed phrases, signatures, balance
 
 The data is used for this single purpose only.
 
+Website users can choose to contribute; extension users never do.
+
 ## Where it goes
 
 - **Mood Mirror API:** your browser sends the wallet address, token mints and skip times to our API, which is hosted on [Railway](https://railway.com). The API holds the CoinGecko API key; the extension never does.

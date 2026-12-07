@@ -402,6 +402,8 @@ It changes the extension, so it would need a third store submission (D9): it shi
 
 **Scope:** a minimal profile website (`apps/web`): paste or connect an address → profile, an OG share card and "Share on X". On the website, not in the extension, the user can batch-sign their skip records with their wallet (a message signature, no transaction). The extension stays read-only. If M8 or M9 landed, re-record the video.
 
+**Status 2026-12-07:** profile website + consenting aggregate contributions (`docs/superpowers/specs/2026-12-07-profile-website-design.md`; signed skip records dropped) implemented on branch `m9-profile-website`, not yet pushed. Owner steps after merge/push: enable GitHub Pages (Settings › Pages › Source: GitHub Actions) and verify Railway's `ALLOWED_ORIGINS` includes `https://ar0da.github.io`. Production E2E uses demo wallet `CcUZ` (a research wallet, so "Count me" answers "Already counted in our research data." without changing totals; do **not** use `1y3V` for that, as it is not a research wallet).
+
 ## M10 — Final checks and submission (Dec 15)
 
 `npm test`, `npm run typecheck` and `npm run check-secrets` are green; the repo is public; `.env.example` is present; the README is complete; the video and demo links work in a private browser window; the Chrome Web Store status is noted in the README. Submit on the Superteam page before the evening (TR); the hard deadline is ≈ 23:59 UTC.
