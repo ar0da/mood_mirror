@@ -137,6 +137,10 @@ Data by [CoinGecko API](https://www.coingecko.com/en/api).
 - **Backend-only API key:** The CoinGecko API key lives only on the backend API; the extension never sees it.
 - Full details and retention rules: [`docs/privacy.md`](docs/privacy.md).
 
+## Roadmap
+
+- **"Place a limit order lower"** (planned): a button in the panel and the "Are you sure?" layer that opens Jupiter's own limit-order page with the token selected and, after a pump, a suggested price at the pre-pump level. You review and sign on jup.ag; the extension stays read-only and never builds or signs anything.
+
 ## Repository layout
 
 ```
