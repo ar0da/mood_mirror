@@ -358,6 +358,7 @@ UI note for `ui-polish`: one large value (new pools +359%) sets the chart axis t
 - [ ] Push `docs/privacy.md` to `main` before submitting, so the policy URL shows the new text.
 
 **Status 2026-12-07:** v0.1.0 approved and published unlisted; GitHub Release `v0.1.0` done. For v0.2: `manifest.json` version `0.2.0`; the interstitial is now on by default in every build (`build-config.mjs`; `MM_INTERSTITIAL=0` rebuilds v0.1); the manifest summary no longer says "blocks" ("Never signs or changes a transaction; you always decide."). `release/mood-mirror-0.2.0.zip` built and checked: Railway URL, no `localhost`, dev Preview off (`devPreview: false`), `interstitial=true`. Source diff from `v0.1.0` in `apps/extension`: build setting, version, summary, the M4 popup ("Skipping saved you $X", decisions per wallet) and store texts. Owner steps: `apps/extension/store/SUBMIT.md` › v0.2. **Checked on real jup.ag (owner, 2026-12-07):** the v0.2.0 production build (`dist/` of the zip build) with wallet 1y3V on POIS (+31%): orange personal pump line, "Are you sure?" on Swap, "Skip" cancelled the click with no wallet prompt, and the popup listed the skip with its price change. Works as intended.
+**Status 2026-12-07 (later):** v0.2.0 submitted to the Chrome Web Store as an update (owner), with the v0.2 description, `storage` and host justifications and User activity ticked. GitHub Release `v0.2.0` (same zip, SHA-256 `e7069ca8…fa80e`, tag on `e6ab34c`) prepared as a draft; published on the owner's approval.
 
 ## M7 — README, screenshots, demo video v1 (Dec 12)
 
