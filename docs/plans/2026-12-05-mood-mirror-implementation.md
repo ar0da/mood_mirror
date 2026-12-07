@@ -14,16 +14,17 @@
 
 Read this first; the milestone sections below hold the details.
 
-- **Done: M1–M6.** About 5 days ahead of the timeline.
+- **Done: M1–M7.** About 5 days ahead of the timeline.
   - **v0.1.0** approved and published unlisted on the Chrome Web Store (item `deajiffhdimffbhidijpmpnkmdlhceko`); GitHub Release `v0.1.0`.
   - **v0.2.0** ("Are you sure?" layer on, "Skipping saved you $X" in the popup) submitted to the store as an update on 2026-12-07, **in review**. GitHub Release `v0.2.0` published (tag on `e6ab34c`, same zip, SHA-256 `e7069ca8…fa80e`). Checked on real jup.ag by the owner (1y3V on POIS: warn line, "Are you sure?", Skip, popup list).
   - **API** on Railway (`https://mood-mirrorapi-production.up.railway.app`), deployed from `main` at `b7cc601`; later pushes were docs and extension only.
   - **M5:** E2E checklist all pass (`docs/e2e-checklist.md`); demo wallets `1y3V…Uy9w` (pump worse) and `CcUZ…Xpot` (pump better); aggregate report `docs/research/AGGREGATE-REPORT.md` (67 wallets from two night runs; pump −14 points, q < 0.001; `AGGREGATE_PUMP` now −65% vs −35%, 55 wallets).
   - **Fixes on 2026-12-07 (owner decisions):** a CoinGecko failure on hourly OHLCV now makes `/context` and `/panel` answer 503 (the panel hides); SOL, USDC and USDT no longer show "Today's price change isn't available."
-- **Next: M7** (README, screenshots, demo video v1), then optional M8 / M9, then M10 (final checks, submit by Dec 15).
+  - **M7 (2026-12-07):** README complete (no TODOs left); screenshots in `docs/media/` (made by `npm run capture` in `apps/extension`, Playwright with a read-only fake wallet whose sign methods throw); demo video <https://youtu.be/J1aC9_XKELg> (2:00, ElevenLabs voice "Jessica"). Video work files (narration, voice clips, mux/TTS scripts) are kept out of the repo by owner decision, in the owner's `~/Desktop/mood-mirror-video/`; `npm run capture -- --video --pace 17` re-records the silent take (git-ignored). The panel's 24h change differs from jup.ag's token card because that card shows a longer window (checked: our +27.4% vs Jupiter 24h +28.9%, 7d +56.7%).
+- **Next:** optional M8 / M9, then M10 (final checks, submit by Dec 15).
 - **Open, small:**
   - If the store rejects v0.2, the review email names the policy; fix and resubmit.
-  - Store screenshot 3 still shows the old aggregate ("27 traders … down 62%"); refresh it in M7.
+  - Store screenshot 3 refreshed in M7 (`apps/extension/store/screenshots/03-cold-start.png`, "55 traders … down 65%"); upload it to the store listing after the v0.2 review.
   - Option (a) of M5 finding 2 (most liquid pool for SOL/USDC 24h change) is deferred: only if time allows.
 - **Local only (git-ignored):** `packages/engine/genis-result.json` and `genis-token-result.json` (the aggregate's source data), `apps/extension/release/*.zip`.
 - **CoinGecko usage:** about 1,500 production calls this month (`/health`) plus about 12,500 for the second night run; the monthly limit is 500,000.

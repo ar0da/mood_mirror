@@ -9,11 +9,13 @@
     "build": "node build.mjs",
     "zip": "NODE_ENV=production node build.mjs --zip",
     "icons": "node scripts/make-icons.mjs",
+    "capture": "node scripts/capture.mjs",
     "test": "tsx --test test/*.test.ts",
     "typecheck": "tsc -p ."
   },
   "devDependencies": {
     "@types/chrome": "^0.3.9",
-    "esbuild": "^0.28.2"
+    "esbuild": "^0.28.2",
+    "playwright": "^1.65.2"
   }
 }
