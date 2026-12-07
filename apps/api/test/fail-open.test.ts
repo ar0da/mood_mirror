@@ -2,6 +2,7 @@
 // with an empty one that is then served as ready for 24 h. Expected to FAIL until buildProfile stops failing open.
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
+import { SEED_AGGREGATES } from "@mood-mirror/engine/aggregate";
 import { CgClient, type CacheEntry, type CacheStore } from "@mood-mirror/engine/cg";
 import { decidePanel } from "@mood-mirror/engine/panel";
 import { buildProfile, type Profile } from "@mood-mirror/engine/pipeline";
@@ -64,7 +65,7 @@ describe("upstream outage during a profile rebuild (audit lead 3)", () => {
     const db = openDb(":memory:");
     const t0 = Date.now();
     db.prepare("INSERT INTO profiles (wallet, json, built_at) VALUES (?, ?, ?)").run(W, JSON.stringify(goodProfile()), t0 - 25 * H);
-    const before = decidePanel({ profile: goodProfile(), profileStatus: "ready", ctx: pumpedCtx });
+    const before = decidePanel({ profile: goodProfile(), profileStatus: "ready", ctx: pumpedCtx, aggregates: SEED_AGGREGATES });
     assert.ok(before.lines.some((l) => l.source === "you"), "fixture: the good profile shows a personal line");
 
     const cg = new CgClient(Infinity, new MemCache(), 0);
@@ -76,7 +77,7 @@ describe("upstream outage during a profile rebuild (audit lead 3)", () => {
     const job = db.prepare("SELECT status, error FROM profile_jobs WHERE wallet = ?").get(W) as { status: string; error: string | null };
     const after = jobs.get(W);
     const stored = after.status === "ready" ? after.profile : null;
-    const panel = decidePanel({ profile: stored, profileStatus: "ready", ctx: pumpedCtx });
+    const panel = decidePanel({ profile: stored, profileStatus: "ready", ctx: pumpedCtx, aggregates: SEED_AGGREGATES });
     console.log(`  upstream calls=${calls} job=${job.status} tradeCount=${stored?.tradeCount} lines=${panel.lines.map((l) => `${l.kind}/${l.source}: ${l.text}`).join(" | ")}`);
 
     assert.equal(stored?.tradeCount, 100, "the good profile must not be overwritten by an empty one");

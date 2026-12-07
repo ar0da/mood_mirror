@@ -1,6 +1,7 @@
 // HTTP routes. Dependencies are injected so the app can be tested without a network or a CoinGecko key.
 import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
+import { SEED_AGGREGATES } from "@mood-mirror/engine/aggregate";
 import type { TokenContext } from "@mood-mirror/engine/context";
 import { decidePanel } from "@mood-mirror/engine/panel";
 import type { PriceChange } from "@mood-mirror/engine/price-change";
@@ -105,6 +106,7 @@ export function createApp(deps: AppDeps): Hono {
         profile: job?.status === "ready" ? job.profile : null,
         profileStatus: !job ? "no_wallet" : job.status === "ready" ? "ready" : "building",
         ctx,
+        aggregates: SEED_AGGREGATES,
       }),
     );
   });

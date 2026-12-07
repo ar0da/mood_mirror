@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { AGGREGATE_NEW_POOL, AGGREGATE_PUMP } from "../src/aggregate-data.ts";
+import { SEED_AGGREGATES } from "../src/aggregate.ts";
 import type { TokenContext } from "../src/context.ts";
 import { decidePanel, moveText, pctText, type PanelPayload } from "../src/panel.ts";
 import type { SignalStat, Verdict } from "../src/personal.ts";
@@ -30,7 +30,7 @@ const newPool = (h: number, over: Partial<TokenContext> = {}) =>
   ctx({ change24h: null, pumped: null, isNewPool: true, oldestPoolCreatedAt: new Date(Date.parse(AS_OF) - h * 3_600_000).toISOString(), ...over });
 const line = (p: PanelPayload, kind: string) => p.lines.find((l) => l.kind === kind);
 const kinds = (p: PanelPayload) => p.lines.map((l) => l.kind);
-const ready = (pr: Profile, c: TokenContext) => decidePanel({ profile: pr, profileStatus: "ready", ctx: c });
+const ready = (pr: Profile, c: TokenContext) => decidePanel({ profile: pr, profileStatus: "ready", ctx: c, aggregates: SEED_AGGREGATES });
 /** No technical words in what the user reads first (owner decision 2026-12-05). */
 const TECHNICAL = /n=|median|30d|\bq\b|>20%/i;
 
@@ -44,43 +44,43 @@ describe("copy helpers", () => {
 
 describe("decidePanel: token lines", () => {
   it("24h change: up, down, or unavailable", () => {
-    const up = decidePanel({ profile: null, profileStatus: "no_wallet", ctx: ctx() });
+    const up = decidePanel({ profile: null, profileStatus: "no_wallet", ctx: ctx(), aggregates: SEED_AGGREGATES });
     assert.deepEqual(up.lines[0], { kind: "token", tone: "warn", text: "This token is up 31% today." });
-    const down = decidePanel({ profile: null, profileStatus: "no_wallet", ctx: ctx({ change24h: -0.124, pumped: false }) });
+    const down = decidePanel({ profile: null, profileStatus: "no_wallet", ctx: ctx({ change24h: -0.124, pumped: false }), aggregates: SEED_AGGREGATES });
     assert.deepEqual(down.lines[0], { kind: "token", tone: "neutral", text: "This token is down 12% today." });
-    const unk = decidePanel({ profile: null, profileStatus: "no_wallet", ctx: ctx({ change24h: null, pumped: null }) });
+    const unk = decidePanel({ profile: null, profileStatus: "no_wallet", ctx: ctx({ change24h: null, pumped: null }), aggregates: SEED_AGGREGATES });
     assert.deepEqual(unk.lines[0], { kind: "token", tone: "neutral", text: "Today's price change isn't available." });
   });
 
   it("SOL, USDC, USDT: no 'isn't available' line when CoinGecko has no 24h change (thin pools, M5 finding 2)", () => {
     for (const mint of ["So11111111111111111111111111111111111111112", "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB"]) {
-      const p = decidePanel({ profile: null, profileStatus: "no_wallet", ctx: ctx({ mint, change24h: null, pumped: null }) });
+      const p = decidePanel({ profile: null, profileStatus: "no_wallet", ctx: ctx({ mint, change24h: null, pumped: null }), aggregates: SEED_AGGREGATES });
       assert.equal(p.lines.filter((l) => l.kind === "token").length, 0, mint);
       assert.equal(p.lines[0].kind, "status", mint);
     }
   });
 
   it("SOL with a 24h change still shows it", () => {
-    const p = decidePanel({ profile: null, profileStatus: "no_wallet", ctx: ctx({ mint: "So11111111111111111111111111111111111111112", change24h: 0.021, pumped: false }) });
+    const p = decidePanel({ profile: null, profileStatus: "no_wallet", ctx: ctx({ mint: "So11111111111111111111111111111111111111112", change24h: 0.021, pumped: false }), aggregates: SEED_AGGREGATES });
     assert.deepEqual(p.lines[0], { kind: "token", tone: "neutral", text: "This token is up 2% today." });
   });
 
   it("new pool: 'This pool opened Xh ago.' replaces the unavailable 24h line", () => {
-    const p = decidePanel({ profile: null, profileStatus: "no_wallet", ctx: newPool(3.7) });
+    const p = decidePanel({ profile: null, profileStatus: "no_wallet", ctx: newPool(3.7), aggregates: SEED_AGGREGATES });
     assert.deepEqual(p.lines[0], { kind: "token", tone: "warn", text: "This pool opened 3h ago." });
     assert.equal(p.lines.filter((l) => l.kind === "token").length, 1);
-    assert.equal(decidePanel({ profile: null, profileStatus: "no_wallet", ctx: newPool(0.4) }).lines[0].text, "This pool opened less than an hour ago.");
+    assert.equal(decidePanel({ profile: null, profileStatus: "no_wallet", ctx: newPool(0.4), aggregates: SEED_AGGREGATES }).lines[0].text, "This pool opened less than an hour ago.");
   });
 
   it("new pool with a known 24h change shows both token lines, pool first", () => {
-    const p = decidePanel({ profile: null, profileStatus: "no_wallet", ctx: newPool(23, { change24h: 0.5, pumped: true }) });
+    const p = decidePanel({ profile: null, profileStatus: "no_wallet", ctx: newPool(23, { change24h: 0.5, pumped: true }), aggregates: SEED_AGGREGATES });
     assert.deepEqual(p.lines.slice(0, 2).map((l) => l.text), ["This pool opened 23h ago.", "This token is up 50% today."]);
   });
 });
 
 describe("decidePanel: profile states", () => {
   it("building → token line plus 'Building your profile (~30s)', no claims, no interstitial", () => {
-    const p = decidePanel({ profile: null, profileStatus: "building", ctx: ctx() });
+    const p = decidePanel({ profile: null, profileStatus: "building", ctx: ctx(), aggregates: SEED_AGGREGATES });
     assert.equal(p.status, "building");
     assert.deepEqual(kinds(p), ["token", "status"]);
     assert.equal(line(p, "status")!.text, "Building your profile (~30s)");
@@ -88,7 +88,7 @@ describe("decidePanel: profile states", () => {
   });
 
   it("no wallet → asks for an address", () => {
-    const p = decidePanel({ profile: null, profileStatus: "no_wallet", ctx: ctx() });
+    const p = decidePanel({ profile: null, profileStatus: "no_wallet", ctx: ctx(), aggregates: SEED_AGGREGATES });
     assert.equal(p.status, "no_wallet");
     assert.equal(line(p, "status")!.text, "Connect a wallet or paste your address in the Mood Mirror popup.");
     assert.equal(p.interstitial, false);
@@ -189,14 +189,14 @@ describe("decidePanel: cold start (user lacks data for a signal that applies)", 
   it("pump: plain-words aggregate line, basis in traders, never an interstitial; the token line stays", () => {
     const p = ready(profile(stat("pump_s_20", "insufficient")), ctx());
     const c = line(p, "cold_start")!;
-    assert.equal(c.text, `Not enough of your own trades yet. Across the ${AGGREGATE_PUMP.wallets} traders we analyzed, buys after a pump were usually ${moveText(AGGREGATE_PUMP.medYes)} a month later.`);
-    assert.equal(c.basis, `Based on ${AGGREGATE_PUMP.nYes} trades from ${AGGREGATE_PUMP.wallets} traders`);
-    assert.match(c.details![0], new RegExp(`${pctText(AGGREGATE_PUMP.medNo)} for ${AGGREGATE_PUMP.nNo} other buys`));
+    assert.equal(c.text, `Not enough of your own trades yet. Across the ${SEED_AGGREGATES.pump.wallets} traders we analyzed, buys after a pump were usually ${moveText(SEED_AGGREGATES.pump.medYes)} a month later.`);
+    assert.equal(c.basis, `Based on ${SEED_AGGREGATES.pump.nYes} trades from ${SEED_AGGREGATES.pump.wallets} traders`);
+    assert.match(c.details![0], new RegExp(`${pctText(SEED_AGGREGATES.pump.medNo)} for ${SEED_AGGREGATES.pump.nNo} other buys`));
     assert.match(c.details![1], /Wallet-weighted/);
     assert.doesNotMatch(c.text, TECHNICAL);
     assert.equal(c.source, "aggregate");
     assert.equal(c.tone, "warn");
-    assert.equal(c.n, AGGREGATE_PUMP.nYes);
+    assert.equal(c.n, SEED_AGGREGATES.pump.nYes);
     assert.deepEqual(kinds(p), ["token", "cold_start"]);
     assert.equal(p.interstitial, false);
   });
@@ -205,7 +205,7 @@ describe("decidePanel: cold start (user lacks data for a signal that applies)", 
     const p = ready(profile(stat("pump_s_20", "insufficient")), newPool(2));
     const lines = p.lines.filter((l) => l.kind === "cold_start");
     assert.equal(lines.length, 1);
-    assert.equal(lines[0].text, `Not enough of your own trades yet. Across the ${AGGREGATE_NEW_POOL.wallets} traders we analyzed, buys in pools under a day old were usually ${moveText(AGGREGATE_NEW_POOL.medYes)} a month later.`);
+    assert.equal(lines[0].text, `Not enough of your own trades yet. Across the ${SEED_AGGREGATES.newPool.wallets} traders we analyzed, buys in pools under a day old were usually ${moveText(SEED_AGGREGATES.newPool.medYes)} a month later.`);
     assert.equal(p.interstitial, false);
   });
 
@@ -213,11 +213,36 @@ describe("decidePanel: cold start (user lacks data for a signal that applies)", 
     const p = ready(profile(stat("pump_s_20", "insufficient")), ctx({ change24h: 0.05, pumped: false }));
     assert.equal(line(p, "cold_start"), undefined);
   });
+
+  it("cold start details mention website users", () => {
+    const withWebsite = decidePanel({
+      profile: profile(stat("pump_s_20", "insufficient")),
+      profileStatus: "ready",
+      ctx: ctx(),
+      aggregates: {
+        pump: { ...SEED_AGGREGATES.pump, wallets: 58, fromWebsite: 3 },
+        newPool: SEED_AGGREGATES.newPool,
+      },
+    });
+    const c = line(withWebsite, "cold_start")!;
+    assert.match(c.text, /Across the 58 traders/);
+    assert.ok(c.details!.some((d) => d.includes("55 from our research runs, 3 from website users")));
+    assert.doesNotMatch(c.text, TECHNICAL);
+
+    const seedOnly = decidePanel({
+      profile: profile(stat("pump_s_20", "insufficient")),
+      profileStatus: "ready",
+      ctx: ctx(),
+      aggregates: SEED_AGGREGATES,
+    });
+    const cs = line(seedOnly, "cold_start")!;
+    assert.ok(cs.details!.every((d) => !/website/i.test(d)));
+  });
 });
 
 describe("decidePanel: fixed parts", () => {
   it("Fear & Greed is a neutral 'Market mood' context line, last, with the index in details", () => {
-    const p = decidePanel({ profile: null, profileStatus: "no_wallet", ctx: ctx({ fearGreed: { value: 62, label: "Greed", day: "2026-12-04" } }) });
+    const p = decidePanel({ profile: null, profileStatus: "no_wallet", ctx: ctx({ fearGreed: { value: 62, label: "Greed", day: "2026-12-04" } }), aggregates: SEED_AGGREGATES });
     const l = p.lines.at(-1)!;
     assert.equal(l.kind, "context");
     assert.equal(l.tone, "neutral");
@@ -236,7 +261,7 @@ describe("decidePanel: fixed parts", () => {
 
   it("attribution and disclaimer always present", () => {
     for (const s of ["ready", "building", "no_wallet"] as const) {
-      const p = decidePanel({ profile: s === "ready" ? profile(stat("pump_s_20", "worse")) : null, profileStatus: s, ctx: ctx() });
+      const p = decidePanel({ profile: s === "ready" ? profile(stat("pump_s_20", "worse")) : null, profileStatus: s, ctx: ctx(), aggregates: SEED_AGGREGATES });
       assert.equal(p.attribution, "Data by CoinGecko API");
       assert.equal(p.disclaimer, "Not financial advice");
       assert.equal(p.mint, "M");

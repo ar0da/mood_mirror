@@ -2,6 +2,7 @@
 // (no API server). Picks two live tokens: one that pumped > 20% in 24h and one in a pool younger than 24h.
 // Usage (from packages/engine): CG_CACHE_DIR=../../.cache npx tsx scripts/demo-panels.ts
 import { writeFileSync } from "node:fs";
+import { SEED_AGGREGATES } from "../src/aggregate.ts";
 import { CgClient } from "../src/cg.ts";
 import { getTokenContext, type TokenContext } from "../src/context.ts";
 import { decidePanel } from "../src/panel.ts";
@@ -37,8 +38,8 @@ for (const w of WALLETS) {
     newPool: { verdict: s.newPool.verdict, medYes: s.newPool.medYes, medNo: s.newPool.medNo, n: [s.newPool.nYes, s.newPool.nNo], q: s.newPool.q },
     panels: {} as Record<string, unknown>,
   };
-  if (pumped) row.panels.pumpedToken = decidePanel({ profile, profileStatus: "ready", ctx: pumped });
-  if (fresh) row.panels.newPoolToken = decidePanel({ profile, profileStatus: "ready", ctx: fresh });
+  if (pumped) row.panels.pumpedToken = decidePanel({ profile, profileStatus: "ready", ctx: pumped, aggregates: SEED_AGGREGATES });
+  if (fresh) row.panels.newPoolToken = decidePanel({ profile, profileStatus: "ready", ctx: fresh, aggregates: SEED_AGGREGATES });
   out.push(row);
   console.log(JSON.stringify(row, null, 1));
 }

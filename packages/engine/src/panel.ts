@@ -4,7 +4,6 @@
 // always shown in plain words in `basis`; the numbers behind a line are in `details` ("How is this calculated?").
 // The decision rules (which line shows, which tone, the interstitial) did not change.
 import type { Aggregate } from "./aggregate.ts";
-import { AGGREGATE_NEW_POOL, AGGREGATE_PUMP } from "./aggregate-data.ts";
 import type { TokenContext } from "./context.ts";
 import type { SignalStat } from "./personal.ts";
 import type { Profile } from "./pipeline.ts";
@@ -33,6 +32,7 @@ export interface PanelInput {
   profile: Profile | null;
   profileStatus: "ready" | "building" | "no_wallet";
   ctx: TokenContext;
+  aggregates: { pump: Aggregate; newPool: Aggregate };
 }
 
 type SignalKind = "pump" | "new_pool";
@@ -110,15 +110,19 @@ function personalLine(kind: SignalKind, s: SignalStat, p: Profile, ctx: TokenCon
 const AGG_SITUATION: Record<SignalKind, string> = { pump: "after a pump", new_pool: "in pools under a day old" };
 
 function coldStartLine(kind: SignalKind, agg: Aggregate): PanelLine {
+  const details = [
+    `Median return one month (30 days) after the buy: ${pctText(agg.medYes)} for ${agg.nYes} buys ${SITUATION[kind]}, ${pctText(agg.medNo)} for ${agg.nNo} other buys.`,
+    `Wallet-weighted: the median of each trader first, then the median across the ${agg.wallets} traders, so no single trader dominates.`,
+    ...(agg.fromWebsite && agg.fromWebsite > 0
+      ? [`${agg.wallets - agg.fromWebsite} from our research runs, ${agg.fromWebsite} from website users.`]
+      : []),
+    "Shown because your own history does not have at least 5 buys in each group yet.",
+  ];
   return {
     kind: "cold_start", tone: "warn", source: "aggregate", n: agg.nYes,
     text: `Not enough of your own trades yet. Across the ${agg.wallets} traders we analyzed, buys ${AGG_SITUATION[kind]} were usually ${moveText(agg.medYes)} a month later.`,
     basis: `Based on ${agg.nYes} trades from ${agg.wallets} traders`,
-    details: [
-      `Median return one month (30 days) after the buy: ${pctText(agg.medYes)} for ${agg.nYes} buys ${SITUATION[kind]}, ${pctText(agg.medNo)} for ${agg.nNo} other buys.`,
-      `Wallet-weighted: the median of each trader first, then the median across the ${agg.wallets} traders, so no single trader dominates.`,
-      "Shown because your own history does not have at least 5 buys in each group yet.",
-    ],
+    details,
   };
 }
 
@@ -160,7 +164,7 @@ function signalLine(applies: boolean, kind: SignalKind, s: SignalStat, p: Profil
   return null;
 }
 
-export function decidePanel({ profile, profileStatus, ctx }: PanelInput): PanelPayload {
+export function decidePanel({ profile, profileStatus, ctx, aggregates }: PanelInput): PanelPayload {
   const signals: PanelLine[] = [];
   const statusLines: PanelLine[] = [];
   let status: PanelPayload["status"] = profileStatus;
@@ -175,8 +179,8 @@ export function decidePanel({ profile, profileStatus, ctx }: PanelInput): PanelP
     statusLines.push({ kind: "status", tone: "neutral", text: "This wallet trades like a bot; personal stats are not shown." });
   } else {
     const { pump, newPool } = profile.stats;
-    const p = signalLine(ctx.pumped === true, "pump", pump, profile, ctx, AGGREGATE_PUMP);
-    const n = signalLine(ctx.isNewPool === true, "new_pool", newPool, profile, ctx, AGGREGATE_NEW_POOL);
+    const p = signalLine(ctx.pumped === true, "pump", pump, profile, ctx, aggregates.pump);
+    const n = signalLine(ctx.isNewPool === true, "new_pool", newPool, profile, ctx, aggregates.newPool);
     for (const l of [p, n]) if (l) signals.push(l);
   }
 

@@ -1,5 +1,6 @@
 // Cold-start aggregate (owner decision 2026-12-05): wallet-weighted medians so one large wallet cannot dominate.
 // Per wallet: median r30 of flagged and of other de-duplicated buys (each group needs ≥ 5); then the median across wallets.
+import { SEED_ROWS } from "./aggregate-seed.ts";
 import { median } from "./metrics.ts";
 
 export const AGG_MIN_N = 5;
@@ -87,3 +88,8 @@ export function walletWeightedMedians(series: WalletSeries[], minN = AGG_MIN_N):
   }
   return { wallets: yesMeds.length, medYes: median(yesMeds), medNo: median(noMeds), nYes, nNo };
 }
+
+export const SEED_AGGREGATES = {
+  pump: aggregateFrom(SEED_ROWS, "pump"),
+  newPool: aggregateFrom(SEED_ROWS, "newPool"),
+};
