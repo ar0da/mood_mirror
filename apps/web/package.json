@@ -1,0 +1,19 @@
+{
+  "name": "@mood-mirror/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Mood Mirror profile website: paste any Solana wallet address, see your trading habits, optionally add to anonymous totals, and share on X.",
+  "license": "MIT",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "tsx --test test/*.test.ts",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@mood-mirror/engine": "*"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mood Mirror — Your Solana Trading Habits</title>
+  <meta name="description" content="Paste a Solana wallet address to see how your buys after pumps and in brand-new pools played out a month later. Read-only, no wallet connect." />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://ar0da.github.io/mood_mirror/" />
+  <meta property="og:title" content="Mood Mirror — Your Solana Trading Habits" />
+  <meta property="og:description" content="Paste a Solana wallet address to see how your buys after pumps and in brand-new pools played out a month later. Read-only, no wallet connect." />
+  <meta property="og:image" content="https://ar0da.github.io/mood_mirror/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Mood Mirror — Your Solana Trading Habits" />
+  <meta name="twitter:description" content="Paste a Solana wallet address to see how your buys after pumps and in brand-new pools played out a month later." />
+  <meta name="twitter:image" content="https://ar0da.github.io/mood_mirror/og.png" />
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="mood-calm">
+  <div class="shell">
+    <header class="topbar">
+      <a class="brand" href="./">
+        <span class="mirror" aria-hidden="true"></span>
+        <h1>Mood Mirror</h1>
+      </a>
+      <nav class="nav-links" aria-label="Links">
+        <a href="https://chromewebstore.google.com/detail/deajiffhdimffbhidijpmpnkmdlhceko" target="_blank" rel="noopener noreferrer">Chrome extension</a>
+        <a href="https://github.com/ar0da/mood_mirror#readme" target="_blank" rel="noopener noreferrer">README</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="card">
+        <p class="intro">See how your own Solana buys after a pump or in brand-new pools actually played out a month later.</p>
+        <form id="analyze-form" novalidate>
+          <label class="form-label" for="address-input">Solana wallet address</label>
+          <div class="input-row">
+            <input
+              id="address-input"
+              name="address"
+              type="text"
+              placeholder="Paste a Solana wallet address"
+              spellcheck="false"
+              autocomplete="off"
+              autocapitalize="off"
+            />
+            <button id="analyze-btn" class="primary" type="submit">Analyze</button>
+          </div>
+          <div id="form-err" class="form-err" role="alert"></div>
+        </form>
+        <p class="sub-note">Read-only by design: paste a public address only. No wallet connect, nothing is signed.</p>
+      </section>
+
+      <div id="view" aria-live="polite"></div>
+    </main>
+  </div>
+
+  <footer>
+    <div class="legal">
+      <span>Data by CoinGecko API</span>
+      <span>Not financial advice</span>
+    </div>
+    <p>Only the public wallet address you paste is sent to the Mood Mirror API. Profiles expire after a month unused.</p>
+    <div class="footer-links">
+      <a href="https://chromewebstore.google.com/detail/deajiffhdimffbhidijpmpnkmdlhceko" target="_blank" rel="noopener noreferrer">Chrome Web Store</a>
+      <a href="https://github.com/ar0da/mood_mirror#readme" target="_blank" rel="noopener noreferrer">README</a>
+      <a href="https://github.com/ar0da/mood_mirror/blob/main/docs/privacy-website.md" target="_blank" rel="noopener noreferrer">Website privacy notice</a>
+    </div>
+  </footer>
+
+  <script src="main.js" defer></script>
+</body>
+</html>
