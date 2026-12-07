@@ -1,7 +1,7 @@
 // HTTP routes. Dependencies are injected so the app can be tested without a network or a CoinGecko key.
 import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
-import { SEED_AGGREGATES } from "@mood-mirror/engine/aggregate";
+import type { Aggregate } from "@mood-mirror/engine/aggregate";
 import type { TokenContext } from "@mood-mirror/engine/context";
 import { decidePanel } from "@mood-mirror/engine/panel";
 import type { PriceChange } from "@mood-mirror/engine/price-change";
@@ -17,6 +17,7 @@ export interface AppDeps {
   /** null: no honest price for then or now; throws on an upstream failure. */
   priceChange: (mint: string, sinceSec: number) => Promise<PriceChange | null>;
   contribute: (wallet: string) => ContributeResult;
+  aggregates: () => { pump: Aggregate; newPool: Aggregate };
   health: () => unknown;
   allowedOrigins: string[];
   websiteOrigin: string;
@@ -116,7 +117,7 @@ export function createApp(deps: AppDeps): Hono {
         profile: job?.status === "ready" ? job.profile : null,
         profileStatus: !job ? "no_wallet" : job.status === "ready" ? "ready" : "building",
         ctx,
-        aggregates: SEED_AGGREGATES,
+        aggregates: deps.aggregates(),
       }),
     );
   });
@@ -133,7 +134,11 @@ export function createApp(deps: AppDeps): Hono {
     if (res.status === 404) return c.json({ error: "profile_not_found" }, 404);
     if (res.status === 409) return c.json({ error: "already_contributed" }, 409);
     if (res.status === 429) return c.json({ error: "daily_limit" }, 429);
-    return res.added ? c.json({ added: true }, 200) : c.json({ added: false, reason: res.reason }, 200);
+    const agg = deps.aggregates();
+    const wallets = { pump: agg.pump.wallets, newPool: agg.newPool.wallets };
+    return res.added
+      ? c.json({ added: true, wallets }, 200)
+      : c.json({ added: false, reason: res.reason, wallets }, 200);
   });
 
   return app;

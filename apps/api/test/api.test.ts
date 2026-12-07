@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { SEED_AGGREGATES } from "@mood-mirror/engine/aggregate";
 import type { TokenContext } from "@mood-mirror/engine/context";
 import type { Profile } from "@mood-mirror/engine/pipeline";
 import { createApp, type AppDeps, type JobState } from "../src/app.ts";
@@ -29,6 +30,7 @@ function app(state: JobState, over: Partial<AppDeps> = {}) {
     context: async () => ctx,
     priceChange: async () => null,
     contribute: () => ({ status: 404 }),
+    aggregates: () => SEED_AGGREGATES,
     health: () => ({ ok: true, coingecko: { callsSinceBoot: 3 } }),
     allowedOrigins: [EXT],
     websiteOrigin: "https://ar0da.github.io",
@@ -94,6 +96,68 @@ describe("API", () => {
     assert.equal((await app({ status: "ready", profile }).request(`/panel?mint=bad`)).status, 400);
     assert.equal((await app({ status: "ready", profile }).request(`/panel?wallet=bad&mint=${MINT}`)).status, 400);
     assert.equal((await app({ status: "error", message: "x" }).request(`/panel?wallet=${WALLET}&mint=${MINT}`)).status, 503);
+  });
+
+  it("panel cold start uses live aggregate", async () => {
+    const insufficientProfile = {
+      ...profile,
+      stats: {
+        ...profile.stats,
+        pump: { ...profile.stats.pump, verdict: "insufficient", diffPts: null, nYes: 2, nNo: 3, sufficient: false },
+      },
+    } as unknown as Profile;
+
+    const liveAgg = {
+      pump: { ...SEED_AGGREGATES.pump, wallets: 56, fromWebsite: 1 },
+      newPool: SEED_AGGREGATES.newPool,
+    };
+    const r = await app(
+      { status: "ready", profile: insufficientProfile },
+      { aggregates: () => liveAgg },
+    ).request(`/panel?wallet=${WALLET}&mint=${MINT}`);
+    assert.equal(r.status, 200);
+    const p = await r.json();
+    const coldStart = p.lines.find((l: { kind: string }) => l.kind === "cold_start");
+    assert.ok(coldStart, "expected cold_start line");
+    assert.match(coldStart.text, /Across the 56 traders/);
+    assert.ok(coldStart.details.some((d: string) => d.includes("55 from our research runs, 1 from website users.")));
+
+    // Seed-only output is unchanged ("Across the 55 traders", no website split).
+    const seedRes = await app({ status: "ready", profile: insufficientProfile }).request(`/panel?wallet=${WALLET}&mint=${MINT}`);
+    assert.equal(seedRes.status, 200);
+    const seedColdStart = (await seedRes.json()).lines.find((l: { kind: string }) => l.kind === "cold_start");
+    assert.ok(seedColdStart, "expected seed cold_start line");
+    assert.match(seedColdStart.text, /Across the 55 traders/);
+    assert.ok(!seedColdStart.details.some((d: string) => d.includes("from website users")));
+  });
+
+  it("POST /contribute returns fresh wallet counts after recomputing aggregate", async () => {
+    let agg = SEED_AGGREGATES;
+    const a = app(
+      { status: "ready", profile },
+      {
+        contribute: () => {
+          agg = {
+            pump: { ...SEED_AGGREGATES.pump, wallets: SEED_AGGREGATES.pump.wallets + 1, fromWebsite: 1 },
+            newPool: { ...SEED_AGGREGATES.newPool, wallets: SEED_AGGREGATES.newPool.wallets + 1, fromWebsite: 1 },
+          };
+          return { status: 200, added: true };
+        },
+        aggregates: () => agg,
+      },
+    );
+    const r = await a.request(`/contribute/${WALLET}`, {
+      method: "POST",
+      headers: { Origin: "https://ar0da.github.io", "Content-Type": "application/json" },
+    });
+    assert.equal(r.status, 200);
+    assert.deepEqual(await r.json(), {
+      added: true,
+      wallets: {
+        pump: SEED_AGGREGATES.pump.wallets + 1,
+        newPool: SEED_AGGREGATES.newPool.wallets + 1,
+      },
+    });
   });
 
   it("CORS header only for allowed origin", async () => {

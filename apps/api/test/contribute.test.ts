@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { describe, it } from "node:test";
+import { aggregateFrom, SEED_AGGREGATES } from "@mood-mirror/engine/aggregate";
+import { SEED_ROWS } from "@mood-mirror/engine/aggregate-seed";
 import type { Profile } from "@mood-mirror/engine/pipeline";
 import { createApp, type AppDeps } from "../src/app.ts";
 import { contribute, DAILY_CONTRIBUTION_CAP, readWebsiteRows, type ContributeResult } from "../src/contribute.ts";
@@ -100,6 +102,7 @@ function makeApp(contributeFn: (wallet: string) => ContributeResult, over: Parti
     }),
     priceChange: async () => null,
     contribute: contributeFn,
+    aggregates: () => SEED_AGGREGATES,
     health: () => ({ ok: true }),
     allowedOrigins: [EXT, WEBSITE],
     websiteOrigin: WEBSITE,
@@ -364,36 +367,64 @@ describe("POST /contribute/:wallet route & CORS", () => {
   it("correct Origin + JSON → 200 and maps 404/409/429/not-added results", async () => {
     const db = openDb(":memory:");
     insertProfile(db, makeProfile(WALLET));
-    const a = makeApp((w) => contribute(db, w, NOW, new Set()));
+    const compute = () => {
+      const rows = [...SEED_ROWS, ...readWebsiteRows(db)];
+      return { pump: aggregateFrom(rows, "pump"), newPool: aggregateFrom(rows, "newPool") };
+    };
+    let cached = compute();
+    const a = makeApp(
+      (w) => {
+        const res = contribute(db, w, NOW, new Set());
+        if (res.status === 200 && res.added) cached = compute();
+        return res;
+      },
+      { aggregates: () => cached },
+    );
     const headers = { Origin: WEBSITE, "Content-Type": "application/json" };
 
     // 404 when no profile
     const r404 = await a.request(`/contribute/${WALLET_2}`, { method: "POST", headers });
     assert.equal(r404.status, 404);
+    assert.deepEqual(await r404.json(), { error: "profile_not_found" });
 
-    // 200 added (with charset param on Content-Type too)
+    // 200 added (with charset param on Content-Type too) returns fresh wallet counts
     const r200 = await a.request(`/contribute/${WALLET}`, {
       method: "POST",
       headers: { Origin: WEBSITE, "Content-Type": "application/json; charset=utf-8" },
       body: "{}",
     });
     assert.equal(r200.status, 200);
-    assert.deepEqual(await r200.json(), { added: true });
+    assert.deepEqual(await r200.json(), {
+      added: true,
+      wallets: {
+        pump: SEED_AGGREGATES.pump.wallets + 1,
+        newPool: SEED_AGGREGATES.newPool.wallets + 1,
+      },
+    });
 
     // 409 second time
     const r409 = await a.request(`/contribute/${WALLET}`, { method: "POST", headers });
     assert.equal(r409.status, 409);
+    assert.deepEqual(await r409.json(), { error: "already_contributed" });
 
     // 200 not added (research_wallet)
     const aRes = makeApp(() => ({ status: 200, added: false, reason: "research_wallet" }));
     const rRes = await aRes.request(`/contribute/${WALLET}`, { method: "POST", headers });
     assert.equal(rRes.status, 200);
-    assert.deepEqual(await rRes.json(), { added: false, reason: "research_wallet" });
+    assert.deepEqual(await rRes.json(), {
+      added: false,
+      reason: "research_wallet",
+      wallets: {
+        pump: SEED_AGGREGATES.pump.wallets,
+        newPool: SEED_AGGREGATES.newPool.wallets,
+      },
+    });
 
     // 429 daily cap
     const aCap = makeApp(() => ({ status: 429 }));
     const r429 = await aCap.request(`/contribute/${WALLET}`, { method: "POST", headers });
     assert.equal(r429.status, 429);
+    assert.deepEqual(await r429.json(), { error: "daily_limit" });
   });
 
   it("OPTIONS preflight: allowed for website origin with POST, blocked for evil origin", async () => {

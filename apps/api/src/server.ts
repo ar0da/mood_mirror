@@ -2,13 +2,15 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { serve } from "@hono/node-server";
+import { aggregateFrom, type Aggregate } from "@mood-mirror/engine/aggregate";
+import { SEED_ROWS } from "@mood-mirror/engine/aggregate-seed";
 import { CgClient } from "@mood-mirror/engine/cg";
 import { getTokenContext } from "@mood-mirror/engine/context";
 import { buildProfile } from "@mood-mirror/engine/pipeline";
 import { getPriceChange } from "@mood-mirror/engine/price-change";
 import { createApp } from "./app.ts";
 import { contribute } from "./contribute.ts";
-import { countCall, openDb, purgeStale } from "./db.ts";
+import { countCall, openDb, purgeStale, readWebsiteRows } from "./db.ts";
 import { buildHealth } from "./health.ts";
 import { ProfileJobs } from "./jobs.ts";
 import { SqliteCache } from "./sqlite-cache.ts";
@@ -37,12 +39,26 @@ const jobs = new ProfileJobs(
 const requeued = jobs.recover();
 jobs.start();
 
+function computeAggregates(): { pump: Aggregate; newPool: Aggregate } {
+  const rows = [...SEED_ROWS, ...readWebsiteRows(db)];
+  return {
+    pump: aggregateFrom(rows, "pump"),
+    newPool: aggregateFrom(rows, "newPool"),
+  };
+}
+let cachedAggregates = computeAggregates();
+
 let readyAt: number | null = null;
 const app = createApp({
   jobs,
   context: (mint) => getTokenContext(cg, mint),
   priceChange: (mint, since) => getPriceChange(cg, mint, since),
-  contribute: (wallet) => contribute(db, wallet, Date.now()),
+  contribute: (wallet) => {
+    const res = contribute(db, wallet, Date.now());
+    if (res.status === 200 && res.added) cachedAggregates = computeAggregates();
+    return res;
+  },
+  aggregates: () => cachedAggregates,
   health: () => buildHealth({ db, cache, jobs, cg, bootStartedAt, readyAt }),
   allowedOrigins: ALLOWED_ORIGINS,
   websiteOrigin: WEBSITE_ORIGIN,
