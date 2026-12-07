@@ -10,6 +10,25 @@
 
 **Spec:** [`docs/SPEC.md`](../SPEC.md). Technical decisions: [`docs/decisions.md`](../decisions.md) (D1–D9). Research: [`docs/research/`](../research/).
 
+## Current state (handoff, 2026-12-07 end of session)
+
+Read this first; the milestone sections below hold the details.
+
+- **Done: M1–M6.** About 5 days ahead of the timeline.
+  - **v0.1.0** approved and published unlisted on the Chrome Web Store (item `deajiffhdimffbhidijpmpnkmdlhceko`); GitHub Release `v0.1.0`.
+  - **v0.2.0** ("Are you sure?" layer on, "Skipping saved you $X" in the popup) submitted to the store as an update on 2026-12-07, **in review**. GitHub Release `v0.2.0` published (tag on `e6ab34c`, same zip, SHA-256 `e7069ca8…fa80e`). Checked on real jup.ag by the owner (1y3V on POIS: warn line, "Are you sure?", Skip, popup list).
+  - **API** on Railway (`https://mood-mirrorapi-production.up.railway.app`), deployed from `main` at `b7cc601`; later pushes were docs and extension only.
+  - **M5:** E2E checklist all pass (`docs/e2e-checklist.md`); demo wallets `1y3V…Uy9w` (pump worse) and `CcUZ…Xpot` (pump better); aggregate report `docs/research/AGGREGATE-REPORT.md` (67 wallets from two night runs; pump −14 points, q < 0.001; `AGGREGATE_PUMP` now −65% vs −35%, 55 wallets).
+  - **Fixes on 2026-12-07 (owner decisions):** a CoinGecko failure on hourly OHLCV now makes `/context` and `/panel` answer 503 (the panel hides); SOL, USDC and USDT no longer show "Today's price change isn't available."
+- **Next: M7** (README, screenshots, demo video v1), then optional M8 / M9, then M10 (final checks, submit by Dec 15).
+- **Open, small:**
+  - If the store rejects v0.2, the review email names the policy; fix and resubmit.
+  - Store screenshot 3 still shows the old aggregate ("27 traders … down 62%"); refresh it in M7.
+  - Option (a) of M5 finding 2 (most liquid pool for SOL/USDC 24h change) is deferred: only if time allows.
+- **Local only (git-ignored):** `packages/engine/genis-result.json` and `genis-token-result.json` (the aggregate's source data), `apps/extension/release/*.zip`.
+- **CoinGecko usage:** about 1,500 production calls this month (`/health`) plus about 12,500 for the second night run; the monthly limit is 500,000.
+- **Rules that still hold:** never touch the CoinGecko key; edit files with Edit/Write; commit and push only when the owner asks; a push to `main` deploys Railway only when `apps/api/**` or `packages/engine/**` changed; never sign a wallet prompt (cancel it).
+
 ## Global Constraints
 
 - Hard deadline ≈ **2026-12-15 23:59 UTC**; target submission Dec 15 evening (TR). Free Analyst API access ends 2026-12-31.
@@ -355,7 +374,7 @@ UI note for `ui-polish`: one large value (new pools +359%) sets the chart axis t
 **Privacy declarations before submitting v0.2 (owner, 2026-12-06; do not forget):** with the layer on, the popup sends each skip's token mint and decision time to our API (`GET /price-change?mint=&since=`), and the API passes the time to CoinGecko as `before_timestamp`. The wallet and the decision itself are not sent. v0.1 does not do this (the popup's decision list is off).
 - [x] `docs/privacy.md`: line "Your "Skip" and "Buy anyway" decisions (token mint and time) … never sent anywhere" is no longer true. Say that the list stays in the browser, but the mint and time of each shown skip are sent to the API (and the time to CoinGecko) to compute "Skipping saved you $X"; add it to "What is sent" and to the request-log note (the path now includes the time). Done 2026-12-07; the intro also explains the "Are you sure?" layer ("Skip" cancels the user's own click), since "never blocks a transaction" no longer fits.
 - [x] Store "Privacy practices" tab (`apps/extension/store/listing.md`): decide whether the skip time counts as **User activity**; if yes, tick it and update the text in `listing.md` before pasting. Re-check that the certifications still hold. Owner decision 2026-12-07: **tick User activity**. `listing.md` updated (description, `storage` justification, data usage); certifications still hold.
-- [ ] Push `docs/privacy.md` to `main` before submitting, so the policy URL shows the new text.
+- [x] Push `docs/privacy.md` to `main` before submitting, so the policy URL shows the new text. (2026-12-07, before the v0.2 submission.)
 
 **Status 2026-12-07:** v0.1.0 approved and published unlisted; GitHub Release `v0.1.0` done. For v0.2: `manifest.json` version `0.2.0`; the interstitial is now on by default in every build (`build-config.mjs`; `MM_INTERSTITIAL=0` rebuilds v0.1); the manifest summary no longer says "blocks" ("Never signs or changes a transaction; you always decide."). `release/mood-mirror-0.2.0.zip` built and checked: Railway URL, no `localhost`, dev Preview off (`devPreview: false`), `interstitial=true`. Source diff from `v0.1.0` in `apps/extension`: build setting, version, summary, the M4 popup ("Skipping saved you $X", decisions per wallet) and store texts. Owner steps: `apps/extension/store/SUBMIT.md` › v0.2. **Checked on real jup.ag (owner, 2026-12-07):** the v0.2.0 production build (`dist/` of the zip build) with wallet 1y3V on POIS (+31%): orange personal pump line, "Are you sure?" on Swap, "Skip" cancelled the click with no wallet prompt, and the popup listed the skip with its price change. Works as intended.
 **Status 2026-12-07 (later):** v0.2.0 submitted to the Chrome Web Store as an update (owner), with the v0.2 description, `storage` and host justifications and User activity ticked. GitHub Release `v0.2.0` (same zip, SHA-256 `e7069ca8…fa80e`, tag on `e6ab34c`) prepared as a draft; published on the owner's approval.
