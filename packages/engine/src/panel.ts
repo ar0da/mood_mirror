@@ -122,6 +122,18 @@ function coldStartLine(kind: SignalKind, agg: Aggregate): PanelLine {
   };
 }
 
+/**
+ * SOL, USDC and USDT: CoinGecko's token OHLCV often comes from a thin pool (SOL/MONERO, USDC/ACR) with no candle 24h
+ * back. They are among the most-bought tokens on Jupiter, so "Today's price change isn't available." would greet many
+ * first visits. Their unavailable line is left out; a real 24h change is still shown.
+ * Owner decision 2026-12-07 (M5 finding 2, option c); picking the most liquid pool ourselves (option a) is deferred.
+ */
+const MAJOR_MINTS = new Set([
+  "So11111111111111111111111111111111111111112", // wrapped SOL
+  "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", // USDC
+  "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB", // USDT
+]);
+
 /** The token's own facts. A fact a personal line already states ("This token is up 42% today.") is not repeated. */
 function tokenLines(ctx: TokenContext, covered: { pump: boolean; pool: boolean }): PanelLine[] {
   const out: PanelLine[] = [];
@@ -130,7 +142,7 @@ function tokenLines(ctx: TokenContext, covered: { pump: boolean; pool: boolean }
   }
   if (ctx.change24h != null) {
     if (!covered.pump) out.push({ kind: "token", tone: ctx.pumped ? "warn" : "neutral", text: tokenMoved(ctx) });
-  } else if (out.length === 0 && !covered.pool) {
+  } else if (out.length === 0 && !covered.pool && !MAJOR_MINTS.has(ctx.mint)) {
     out.push({ kind: "token", tone: "neutral", text: "Today's price change isn't available." });
   }
   return out;

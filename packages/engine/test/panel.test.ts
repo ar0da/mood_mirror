@@ -52,6 +52,19 @@ describe("decidePanel: token lines", () => {
     assert.deepEqual(unk.lines[0], { kind: "token", tone: "neutral", text: "Today's price change isn't available." });
   });
 
+  it("SOL, USDC, USDT: no 'isn't available' line when CoinGecko has no 24h change (thin pools, M5 finding 2)", () => {
+    for (const mint of ["So11111111111111111111111111111111111111112", "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB"]) {
+      const p = decidePanel({ profile: null, profileStatus: "no_wallet", ctx: ctx({ mint, change24h: null, pumped: null }) });
+      assert.equal(p.lines.filter((l) => l.kind === "token").length, 0, mint);
+      assert.equal(p.lines[0].kind, "status", mint);
+    }
+  });
+
+  it("SOL with a 24h change still shows it", () => {
+    const p = decidePanel({ profile: null, profileStatus: "no_wallet", ctx: ctx({ mint: "So11111111111111111111111111111111111111112", change24h: 0.021, pumped: false }) });
+    assert.deepEqual(p.lines[0], { kind: "token", tone: "neutral", text: "This token is up 2% today." });
+  });
+
   it("new pool: 'This pool opened Xh ago.' replaces the unavailable 24h line", () => {
     const p = decidePanel({ profile: null, profileStatus: "no_wallet", ctx: newPool(3.7) });
     assert.deepEqual(p.lines[0], { kind: "token", tone: "warn", text: "This pool opened 3h ago." });
