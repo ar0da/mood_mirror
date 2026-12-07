@@ -1,6 +1,7 @@
 // Live context for the token on the swap page: 24h change (hourly OHLCV), pool age (D7) and today's Fear & Greed
 // (context line only, SPEC decision 2).
 import type { CgClient } from "./cg.ts";
+import { NO_DATA } from "./price-change.ts";
 import { loadSentiment } from "./sentiment.ts";
 
 export const PUMP_THRESHOLD_24H = 0.2; // SPEC decision 3: > +20% (strict)
@@ -27,6 +28,9 @@ const fgLabelOf = (apiLabel: string | null, value: number) =>
 
 async function change24h(cg: CgClient, mint: string, nowS: number): Promise<number | null> {
   const r = await cg.get(`/onchain/networks/solana/tokens/${mint}/ohlcv/hour`, { aggregate: 1, limit: 30, currency: "usd" }, "ohlcv_hour");
+  // A failing CoinGecko must not look like "no data": the panel would hide the pump line without saying why.
+  // Throwing makes the API answer 503, and the extension hides the panel (Review Focus 5).
+  if (!r.ok && !NO_DATA.has(r.status)) throw new Error(`ohlcv_hour HTTP ${r.status}`);
   const list: number[][] = r.ok && Array.isArray(r.body?.data?.attributes?.ohlcv_list) ? r.body.data.attributes.ohlcv_list : [];
   const candles = list.filter((c) => Number.isFinite(c[4]) && c[4] > 0).sort((a, b) => b[0] - a[0]);
   const cur = candles[0];

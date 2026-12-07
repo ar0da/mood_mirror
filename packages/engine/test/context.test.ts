@@ -14,12 +14,12 @@ const candles = (closes: Record<number, number>) =>
     .map(([hoursAgo, c]) => [hourStart - Number(hoursAgo) * H, c, c, c, c, 1])
     .sort((a, b) => b[0] - a[0]);
 
-function stubCg(o: { ohlcv?: number[][] | null; pools?: string[]; fg?: [number, number, string][] }): CgClient {
+function stubCg(o: { ohlcv?: number[][] | null; ohlcvStatus?: number; pools?: string[]; fg?: [number, number, string][] }): CgClient {
   return {
     async get(path: string) {
       if (path.includes("/ohlcv/hour")) {
         return o.ohlcv == null
-          ? { ok: false, status: 404, body: { errors: [] }, fromCache: false, label: path }
+          ? { ok: false, status: o.ohlcvStatus ?? 404, body: { errors: [] }, fromCache: false, label: path }
           : { ok: true, status: 200, body: { data: { attributes: { ohlcv_list: o.ohlcv } } }, fromCache: false, label: path };
       }
       if (path.endsWith("/pools")) {
@@ -41,6 +41,19 @@ describe("getTokenContext", () => {
     const c = await getTokenContext(stubCg({ ohlcv: null }), "M", NOW);
     assert.equal(c.change24h, null);
     assert.equal(c.pumped, null);
+  });
+
+  it("no ohlcv for the token (400 / 422) → change24h null, not an error", async () => {
+    for (const status of [400, 422]) {
+      const c = await getTokenContext(stubCg({ ohlcv: null, ohlcvStatus: status }), "M", NOW);
+      assert.equal(c.change24h, null, `status ${status}`);
+    }
+  });
+
+  it("CoinGecko failing (bad key, rate limit after retries, server error, network) → throws, so the API answers 503", async () => {
+    for (const status of [401, 429, 500, 0]) {
+      await assert.rejects(getTokenContext(stubCg({ ohlcv: null, ohlcvStatus: status }), "M", NOW), /ohlcv_hour HTTP/, `status ${status}`);
+    }
   });
 
   it("+25% over 24h → pumped", async () => {

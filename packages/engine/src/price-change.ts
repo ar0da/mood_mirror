@@ -6,7 +6,8 @@ import type { CgClient } from "./cg.ts";
 
 const H = 3600;
 const MAX_STALE_H = 6;
-const NO_DATA = new Set([400, 404, 422]);
+/** CoinGecko answers that mean "no OHLCV for this token", not "CoinGecko is failing". */
+export const NO_DATA = new Set([400, 404, 422]);
 
 export interface PriceChange {
   priceThen: number;
