@@ -26,10 +26,10 @@ profile yet on production.
 
 | # | Do | Expect | Result |
 |---|---|---|---|
-| 1.1 | Paste a wallet without a profile in the popup, open a pumped token on jup.ag | "Waking up Mood Mirror…" within about 1.5 s | |
-| 1.2 | Wait, do not reload | "Analyzing your history…" with the live token line, then the personal line, no reload needed | |
-| 1.3 | During the build, type an amount and open the token selector | the swap form stays usable the whole time | |
-| 1.4 | (Optional) restart the Railway service during a build | the build resumes after the restart and the panel finishes on its own | |
+| 1.1 | Paste a wallet without a profile in the popup, open a pumped token on jup.ag | "Waking up Mood Mirror…" within about 1.5 s | 2026-12-06 pass (M3a): after 12 idle minutes, production build, the panel showed "Waking up…" briefly; `/health` confirmed a fresh boot at that moment (`boot.readyMs` 198). Wake time over 5 trials: median 1.58 s, max 2.93 s (D3). |
+| 1.2 | Wait, do not reload | "Building your profile (~30s)" (the M1 copy "Analyzing your history…" was replaced in M2) with the live token line, then the personal line, no reload needed | 2026-12-07 pass, confirmed by the owner (seen during the M2–M3 runs on jup.ag; no separate log). |
+| 1.3 | During the build, type an amount and open the token selector | the swap form stays usable the whole time | 2026-12-07 pass, confirmed by the owner (no separate log). |
+| 1.4 | (Optional) restart the Railway service during a build | the build resumes after the restart and the panel finishes on its own | 2026-12-06 pass (M3a): a restart during a build requeued the job, which finished with 28 steps replayed from the cache (D3). |
 
 ## 2. A wallet with few or no trades (cold start)
 
@@ -38,7 +38,7 @@ Store build, production API.
 | # | Do | Expect | Result |
 |---|---|---|---|
 | 2.1 | Paste a valid wallet with no trades, open a pumped token | the labeled aggregate line ("Across N wallets we studied…"), never an empty panel or an error | 2026-12-07 pass at the API level (local API, random new wallet `CpeM…wvHm`, 0 trades, 29 calls; QI +42%): "Not enough of your own trades yet. Across the 27 traders we analyzed, buys after a pump were usually down 62% a month later." After the 2026-12-07 aggregate refresh this reads "Across the 55 traders … down 65% …" (`panel.test.ts` checks the sentence against `AGGREGATE_PUMP`). |
-| 2.2 | Popup for the same wallet | "Not enough history yet" (or the cold-start label), no chart | |
+| 2.2 | Popup for the same wallet | "Not enough history yet" (or the cold-start label), no chart | 2026-12-07 pass, confirmed by the owner (no separate log). |
 
 ## 3. A token CoinGecko has no OHLCV for
 
