@@ -2,8 +2,8 @@
 //   NODE_ENV=production  store build: MM_API_URL is required (https, not localhost); dev tools off.
 //   MM_API_URL           the API the background talks to (dev default: http://localhost:8787).
 //   MM_DEV=1|0           the dev-only "Preview" button (default: on unless production).
-//   MM_INTERSTITIAL=1|0  the "Are you sure?" layer and skip tracking (default: on in dev, off in production;
-//                        v0.1 ships it off, v0.2 turns it on and changes nothing else).
+//   MM_INTERSTITIAL=1|0  the "Are you sure?" layer and skip tracking (default: on, from v0.2; v0.1 shipped it off,
+//                        and MM_INTERSTITIAL=0 still rebuilds that).
 
 /** @param {Record<string, string | undefined>} env */
 export function resolveBuildConfig(env) {
@@ -21,6 +21,6 @@ export function resolveBuildConfig(env) {
     production,
     apiUrl,
     dev: flag(env.MM_DEV, !production),
-    interstitial: flag(env.MM_INTERSTITIAL, !production),
+    interstitial: flag(env.MM_INTERSTITIAL, true),
   };
 }

@@ -15,11 +15,12 @@ describe("resolveBuildConfig: the store build talks to the production API only (
     assert.throws(() => resolveBuildConfig({ NODE_ENV: "production", MM_API_URL: "http://mood-mirror.example" }), /https/);
     assert.throws(() => resolveBuildConfig({ NODE_ENV: "production", MM_API_URL: "https://localhost:8787" }), /localhost/);
   });
-  it("production build: dev tools and the interstitial off by default (v0.1), trailing slash dropped", () => {
+  it("production build: dev tools off, the interstitial on by default (v0.2), trailing slash dropped", () => {
     assert.deepEqual(resolveBuildConfig({ NODE_ENV: "production", MM_API_URL: `${PROD_URL}/` }),
-      { production: true, apiUrl: PROD_URL, dev: false, interstitial: false });
+      { production: true, apiUrl: PROD_URL, dev: false, interstitial: true });
   });
-  it("MM_INTERSTITIAL=1 turns the interstitial on in production (v0.2); MM_INTERSTITIAL=0 turns it off in dev", () => {
+  it("MM_INTERSTITIAL=0 turns the interstitial off (the v0.1 build); MM_INTERSTITIAL=1 keeps it on", () => {
+    assert.equal(resolveBuildConfig({ NODE_ENV: "production", MM_API_URL: PROD_URL, MM_INTERSTITIAL: "0" }).interstitial, false);
     assert.equal(resolveBuildConfig({ NODE_ENV: "production", MM_API_URL: PROD_URL, MM_INTERSTITIAL: "1" }).interstitial, true);
     assert.equal(resolveBuildConfig({ MM_INTERSTITIAL: "0" }).interstitial, false);
   });

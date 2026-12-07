@@ -37,6 +37,13 @@ Owner does the account and the payment; everything to paste or upload is in [`li
 
 ## After submission
 
-- The same zip goes on a GitHub Release `v0.1.0` (Claude prepares it; the push needs your approval), and the README's unpacked install steps point to it.
-- **v0.2 (by Dec 11):** `MM_API_URL=https://<railway-domain> MM_INTERSTITIAL=1 npm run zip -w apps/extension` after bumping `version` in `manifest.json` to `0.2.0`; upload it on the item's **Package** tab and submit again. No new permission or host (D9).
+- The same zip goes on a GitHub Release `v0.1.0` (done 2026-12-06), and the README's unpacked install steps point to it.
+- **v0.2 (by Dec 11):** the version in `manifest.json` is `0.2.0` and the interstitial is on by default (2026-12-07). Steps:
+  1. `docs/privacy.md` (v0.2 text) is on `main`, so the policy URL shows it.
+  2. Build: `MM_API_URL=https://mood-mirrorapi-production.up.railway.app npm run zip -w apps/extension` → `apps/extension/release/mood-mirror-0.2.0.zip`. Load it unpacked once and check the "Are you sure?" layer on a pumped token with a "worse" wallet (cancel any wallet prompt).
+  3. Dashboard → the item → **Package** tab → upload the zip.
+  4. **Store listing** tab: replace the description with the v0.2 text in `listing.md`.
+  5. **Privacy practices** tab: replace the `storage` justification, tick **User activity**, re-check the three certifications (all in `listing.md`).
+  6. **Submit for review.** Then the same zip goes on a GitHub Release `v0.2.0`.
+  No new permission or host (D9).
 - Review emails go to the developer account's email. A rejection names the policy; send it to Claude as is.
