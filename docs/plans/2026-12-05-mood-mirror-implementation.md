@@ -16,7 +16,7 @@ Read this first; the milestone sections below hold the details.
 
 - **Done: M1–M7.** About 5 days ahead of the timeline.
   - **v0.1.0** approved and published unlisted on the Chrome Web Store (item `deajiffhdimffbhidijpmpnkmdlhceko`); GitHub Release `v0.1.0`.
-  - **v0.2.0** ("Are you sure?" layer on, "Skipping saved you $X" in the popup) submitted to the store as an update on 2026-12-07, **in review**. GitHub Release `v0.2.0` published (tag on `e6ab34c`, same zip, SHA-256 `e7069ca8…fa80e`). Checked on real jup.ag by the owner (1y3V on POIS: warn line, "Are you sure?", Skip, popup list).
+  - **v0.2.0** ("Are you sure?" layer on, "Skipping saved you $X" in the popup) submitted to the store as an update on 2026-12-07, **approved and live on 2026-12-08**. GitHub Release `v0.2.0` published (tag on `e6ab34c`, same zip, SHA-256 `e7069ca8…fa80e`). Checked on real jup.ag by the owner (1y3V on POIS: warn line, "Are you sure?", Skip, popup list).
   - **API** on Railway (`https://mood-mirrorapi-production.up.railway.app`), deployed from `main` at `b7cc601`; later pushes were docs and extension only.
   - **M5:** E2E checklist all pass (`docs/e2e-checklist.md`); demo wallets `1y3V…Uy9w` (pump worse) and `CcUZ…Xpot` (pump better); aggregate report `docs/research/AGGREGATE-REPORT.md` (67 wallets from two night runs; pump −14 points, q < 0.001; `AGGREGATE_PUMP` now −65% vs −35%, 55 wallets).
   - **Fixes on 2026-12-07 (owner decisions):** a CoinGecko failure on hourly OHLCV now makes `/context` and `/panel` answer 503 (the panel hides); SOL, USDC and USDT no longer show "Today's price change isn't available."

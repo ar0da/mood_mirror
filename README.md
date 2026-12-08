@@ -7,13 +7,13 @@ A read-only Chrome extension that shows a Solana trader **their own history** ri
 
 Built for the CoinGecko × Superteam "Long Tail" hackathon, Consumer Apps track. Product decisions: [`docs/SPEC.md`](docs/SPEC.md).
 
-> **Status:** v0.1.0 is published (unlisted) on the [Chrome Web Store](https://chromewebstore.google.com/detail/deajiffhdimffbhidijpmpnkmdlhceko) (item ID `deajiffhdimffbhidijpmpnkmdlhceko`). v0.2.0 ("Are you sure?" confirmation and skip savings) is submitted to the store and in review; both v0.1.0 and v0.2.0 zips are on [GitHub Releases](https://github.com/ar0da/mood_mirror/releases).
+> **Status:** v0.2.0 ("Are you sure?" confirmation and skip savings) is published (unlisted) on the [Chrome Web Store](https://chromewebstore.google.com/detail/deajiffhdimffbhidijpmpnkmdlhceko) (item ID `deajiffhdimffbhidijpmpnkmdlhceko`). Both v0.1.0 and v0.2.0 zips are on [GitHub Releases](https://github.com/ar0da/mood_mirror/releases).
 
 ## Demo
 
 - Demo video (2 min): <https://youtu.be/J1aC9_XKELg>
 - Website: <https://ar0da.github.io/mood_mirror/> — see any wallet's profile and share it
-- Install from the Chrome Web Store (unlisted; v0.1.0 live, v0.2.0 in review): <https://chromewebstore.google.com/detail/deajiffhdimffbhidijpmpnkmdlhceko>
+- Install from the Chrome Web Store (unlisted; v0.2.0 live): <https://chromewebstore.google.com/detail/deajiffhdimffbhidijpmpnkmdlhceko>
 - Install without the store (same build as the store version, talks to the hosted API):
   1. Download `mood-mirror-<version>.zip` from the latest [GitHub Release](https://github.com/ar0da/mood_mirror/releases).
   2. Unzip it into a folder you keep (Chrome loads the extension from that folder every time).
